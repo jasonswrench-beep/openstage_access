@@ -5,7 +5,6 @@ is built and signed only from its tagged commit, with nothing uncommitted or unt
 
 ## Before the first release
 
-- `openstage-a11y` is named by a tag of openstage-core in `core/Cargo.toml`, not by a commit.
 - The tests in [testing-with-real-files.md](testing-with-real-files.md) are done, and `TESTING-TODO.md` says what is left.
 - OpenStage Hub can only offer a release people can download, so the repository has to be public by then. That is the
   owner's decision.
