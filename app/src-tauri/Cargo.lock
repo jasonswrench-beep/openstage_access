@@ -619,7 +619,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2360,7 +2360,7 @@ dependencies = [
 [[package]]
 name = "openstage-a11y"
 version = "0.4.0"
-source = "git+https://github.com/jasonswrench-beep/openstage-core?rev=96c6b6dc93aa512e1ad522f932054fff1412b456#96c6b6dc93aa512e1ad522f932054fff1412b456"
+source = "git+https://github.com/jasonswrench-beep/openstage-core?rev=7007e8cc1f53c9d466c9fd9a713f662185d5fb29#7007e8cc1f53c9d466c9fd9a713f662185d5fb29"
 dependencies = [
  "flate2",
  "serde",

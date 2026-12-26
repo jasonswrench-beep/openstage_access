@@ -12,6 +12,8 @@ set APP=%errorlevel%
 call npx tsc --noEmit
 set TYPES=%errorlevel%
 popd
+call node --test tools\build-installer.test.mjs
+set TOOLS=%errorlevel%
 set CORE=0
 where cargo >nul 2>nul
 if not errorlevel 1 (
@@ -25,5 +27,5 @@ if not errorlevel 1 (
 )
 
 echo.
-if "%APP%%TYPES%%CORE%"=="000" (echo All tests passed.) else (echo Some tests failed. Scroll up to see which.)
+if "%APP%%TYPES%%CORE%%TOOLS%"=="0000" (echo All tests passed.) else (echo Some tests failed. Scroll up to see which.)
 pause

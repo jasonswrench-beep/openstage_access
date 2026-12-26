@@ -40,14 +40,15 @@ jobs:
           npm test
           if ($LASTEXITCODE) { exit 1 }
           npm run typecheck
+          if ($LASTEXITCODE) { exit 1 }
+          node --test ../tools/build-installer.test.mjs
 
       - name: The checks', repairs' and reports' tests
         working-directory: core
         run: cargo test --locked
 
       - name: Build the program
-        working-directory: app
-        run: npx tauri build --no-bundle
+        run: node tools/build-installer.mjs --program
 
       # The program must open its window and stay open.
       - name: Open it

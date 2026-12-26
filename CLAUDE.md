@@ -15,6 +15,8 @@ Specification" (December 7, 2026). The first release checks all three kinds of f
   no framework, bundled by esbuild. `src-tauri/` has the file boxes, opening files, and nothing else.
 - `npm run preview` in `app/` shows the window in a browser with the real checks behind it. The file boxes choose what
   is in `samples/`, which is never committed.
+- `tools/build-installer.mjs` makes the program (`--program`) and the installer; `docs/releasing.md` is how a release is
+  made, and `docs/testing-with-real-files.md` what is tested first.
 - `branding/` is the author's artwork (December 2026). `app/web/logo.svg` and `app/src-tauri/icons/` are made from it.
 
 ## Rules

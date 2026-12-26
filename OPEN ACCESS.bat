@@ -35,10 +35,9 @@ if not exist "%~dp0app\node_modules" (
   call npm ci
   popd
 )
-pushd app
-call npx tauri build --no-bundle
+REM Built by the release's own script, so no folder name of this computer is written into the program.
+call node tools\build-installer.mjs --program
 set BUILT=%errorlevel%
-popd
 if not "%BUILT%"=="0" (
   echo.
   echo The build failed. Scroll up to see why.
