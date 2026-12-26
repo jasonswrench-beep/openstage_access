@@ -11,4 +11,5 @@
 - [ ] A folder on OneDrive, and one that can't be written to.
 - [ ] The three tests in docs/testing-with-real-files.md: 50 real faculty files, Word's own checker, and the campus
       checkers (Ally, Panorama).
-- [ ] The installer: build, sign, install, uninstall.
+- [ ] The signed installer, on a computer that has never had the program. GitHub installs, opens and uninstalls an unsigned
+      one for every pull request.
