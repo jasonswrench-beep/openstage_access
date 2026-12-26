@@ -1,0 +1,27 @@
+[package]
+name = "openstage-access-core"
+version = "0.1.0"
+description = "OpenStage Access without its window: the list of files, the checks, the repaired copies and the reports"
+authors = ["Jason S. Wrench"]
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/jasonswrench-beep/openstage_access"
+publish = false
+
+[lib]
+name = "openstage_access_core"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The suite's accessibility engine (A11Y-1) and its PDF writer, from openstage-core. Both Apache-2.0.
+# The engine's repairs are not released yet, so it is named by its commit; use its tag once there is one.
+openstage-a11y = { git = "https://github.com/jasonswrench-beep/openstage-core", rev = "96c6b6dc93aa512e1ad522f932054fff1412b456" }
+openstage-pdf = { git = "https://github.com/jasonswrench-beep/openstage-core", tag = "pdf-v0.2.0" }
+
+[dev-dependencies]
+tempfile = "3"
+
+# Setting the PDF's type is far too slow to test without this.
+[profile.dev.package."*"]
+opt-level = 2

@@ -1,0 +1,31 @@
+[package]
+name = "openstage-access"
+version = "0.1.0"
+description = "OpenStage Access: finds and repairs accessibility issues in Word, PowerPoint and HTML files, on your own computer"
+authors = ["Jason S. Wrench"]
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/jasonswrench-beep/openstage_access"
+publish = false
+
+[lib]
+name = "openstage_access_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# The computer's own file boxes, and opening a file in its own program. Only the Rust side uses them.
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+openstage-access-core = { path = "../../core" }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

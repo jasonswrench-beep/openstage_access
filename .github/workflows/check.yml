@@ -1,0 +1,68 @@
+# Runs the tests and builds the program on Windows, for every pull request and every change to main. Nothing is signed
+# or released here. The program it built is kept on the run's page for two weeks, to try it without building it.
+#
+# Actions are pinned to full commit SHAs; the version is in the comment.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-11
+        with:
+          toolchain: stable
+
+      - name: The window's tests
+        working-directory: app
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit 1 }
+          npm test
+          if ($LASTEXITCODE) { exit 1 }
+          npm run typecheck
+
+      - name: The checks', repairs' and reports' tests
+        working-directory: core
+        run: cargo test --locked
+
+      - name: Build the program
+        working-directory: app
+        run: npx tauri build --no-bundle
+
+      # The program must open its window and stay open.
+      - name: Open it
+        run: |
+          $p = Start-Process app\src-tauri\target\release\openstage-access.exe -PassThru
+          Start-Sleep -Seconds 15
+          $p.Refresh()
+          if ($p.HasExited) { Write-Output "::error::It closed by itself, with code $($p.ExitCode)."; exit 1 }
+          Write-Output "The window's title: '$($p.MainWindowTitle)'"
+          if ($p.MainWindowTitle -ne "OpenStage Access") { Write-Output "::error::The window did not open."; exit 1 }
+          Stop-Process -Id $p.Id
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: openstage-access-windows
+          path: app/src-tauri/target/release/openstage-access.exe
+          if-no-files-found: error
+          retention-days: 14

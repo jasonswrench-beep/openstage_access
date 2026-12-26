@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the window may do, and nothing more: its own commands, hearing about dropped files, and asking before it closes. The file boxes and the programs that open files are used by the Rust side only, so the page may not call them.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-access",
+    "allow-choose-files",
+    "allow-choose-folder",
+    "allow-save-report",
+    "allow-save-in",
+    "allow-open-file",
+    "allow-show-file",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-destroy"
+  ]
+}
