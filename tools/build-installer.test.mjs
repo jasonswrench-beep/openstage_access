@@ -2,10 +2,10 @@
 // The parts of tools/build-installer.mjs that decide whether a build may be signed and what it may carry.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { folderFlags, namingFolders, notTagged, privateFolders, versions, webviewMode } from "./build-installer.mjs";
+import { folderFlags, namingFolders, notTagged, privateFolders, releaseNotes, versions, webviewMode } from "./build-installer.mjs";
 
 test("the version is the same in tauri.conf.json, both Cargo.toml files and package.json", () => {
   const found = Object.values(versions());
@@ -22,6 +22,21 @@ test("a signed build needs a clean tree and HEAD on the release tag", () => {
   assert.match(notTagged("v0.6.0", clean, { ok: false, out: "" }), /not tagged v0\.6\.0/);
   assert.match(notTagged("v0.6.0", clean, { ok: true, out: "v0.5.0" }), /it is tagged v0\.5\.0/);
   assert.match(notTagged("v0.6.0", { ok: false, out: "" }, { ok: true, out: "v0.6.0" }), /could not say/);
+});
+
+test("a signed build needs the version's release notes", () => {
+  const work = mkdtempSync(join(tmpdir(), "access-notes-"));
+  try {
+    assert.deepEqual(releaseNotes("0.6.0", work), { path: "docs/release-notes/0.6.0.md", written: false });
+    mkdirSync(join(work, "docs", "release-notes"), { recursive: true });
+    const file = join(work, "docs", "release-notes", "0.6.0.md");
+    writeFileSync(file, "\n");
+    assert.equal(releaseNotes("0.6.0", work).written, false);
+    writeFileSync(file, "What is new.\n");
+    assert.equal(releaseNotes("0.6.0", work).written, true);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 });
 
 test("the web view's setup must be carried in the installer, not downloaded", () => {

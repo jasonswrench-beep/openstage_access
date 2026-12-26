@@ -9,7 +9,7 @@
 // What it does, in order:
 //   1. reads the version (app/src-tauri/tauri.conf.json) and checks that both Cargo.toml files and package.json say the same. With --sign it
 //      stops unless the tree is clean (nothing to commit, nothing untracked) and the commit checked out is the one tagged v<version>, so the
-//      release tag points at the exact commit the build came from (CLAUDE.md, Commits and releases);
+//      release tag points at the exact commit the build came from (CLAUDE.md, Commits and releases), and that it holds the release notes;
 //   2. builds the program and its installer with Tauri. Rust is given --remap-path-prefix for the user folder, Rust's own folders and this
 //      repository, and the linker is told to name the debug file without its folder, so no folder name of the building computer is written in;
 //   3. checks Tauri's installer script (the web view's setup is carried inside the installer, never downloaded while installing), unpacks the
@@ -118,6 +118,13 @@ export function notTagged(tag, status = git(["status", "--porcelain"]), describe
   return null;
 }
 
+/** Where a version's release notes are, and whether they have been written. */
+export function releaseNotes(version, repo = root) {
+  const path = `docs/release-notes/${version}.md`;
+  const file = join(repo, path);
+  return { path, written: existsSync(file) && readFileSync(file, "utf8").trim() !== "" };
+}
+
 function run(program, args, options = {}) {
   say(`  > ${program} ${args.join(" ")}`);
   const done = spawnSync(program, args, { stdio: "inherit", ...options });
@@ -182,6 +189,8 @@ function main(argv) {
     const why = notTagged(tag);
     if (why) fail(`a signed build is made only from the release's tagged commit with nothing changed, and ${why}`);
     say(`  the tree is clean and HEAD is ${tag}`);
+    const notes = releaseNotes(version);
+    if (!notes.written) fail(`the release notes, ${notes.path}, are not in the tagged commit.`);
   }
 
   let signConfig = null;

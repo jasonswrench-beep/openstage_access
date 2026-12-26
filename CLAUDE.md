@@ -50,6 +50,8 @@ Specification" (December 7, 2026). The first release checks all three kinds of f
 - No attribution lines: no `Co-Authored-By:` and no "Generated with Claude Code", in commits, tags, pull requests or
   release notes.
 - An installer is built and signed only from a tagged commit with nothing uncommitted.
+- The suite's signing standard is the author's `SIGNING.md`, in the folder above their repositories. Read it before any
+  release. The author starts the signed build, never Claude, and the file that does it stays out of this repository.
 
 ## Names OpenStage Hub expects
 
