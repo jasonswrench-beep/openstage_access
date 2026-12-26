@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A person's work from choosing files to the reports, on files made here.
+
+mod make;
+
+use make::{docx, page, picture, pptx, text_para};
+use openstage_access_core::report::{Format, Made};
+use openstage_access_core::session::{call, Shared};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+
+const BODY: &str = "Read chapter one before the first class and bring your questions about it to the discussion with the other students in your group.";
+
+fn syllabus() -> Vec<u8> {
+    let bold = |t: &str| format!("<w:p><w:r><w:rPr><w:b/><w:sz w:val=\"32\"/></w:rPr><w:t>{t}</w:t></w:r></w:p>");
+    docx(&[text_para("Heading1", "Course <outline>"), bold("What to bring"), text_para("", BODY), bold("Grades"), text_para("", BODY), picture("rId9", "Picture 1", "")].concat())
+}
+
+fn put(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
+    let p = dir.join(name);
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(&p, bytes).unwrap();
+    p
+}
+
+fn ask(s: &Shared, name: &str, args: Value) -> Value {
+    call(s, name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+}
+
+fn find(issues: &Value, rule: &str) -> u64 {
+    issues["issues"].as_array().unwrap().iter().find(|i| i["rule"] == rule).unwrap_or_else(|| panic!("no {rule} in {issues:#}"))["index"].as_u64().unwrap()
+}
+
+fn names(dir: &Path) -> Vec<String> {
+    let mut n: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    n.sort();
+    n
+}
+
+#[test]
+fn one_word_file_from_check_to_copy() {
+    let t = tempfile::tempdir().unwrap();
+    let path = put(t.path(), "Syllabus.docx", &syllabus());
+    let s = Shared::default();
+    assert_eq!(s.add(&[path.clone()])["added"], json!([1]));
+    let f = ask(&s, "check", json!({ "id": 1 }));
+    assert_eq!(f["state"], "checked");
+    assert!(f["automatic"].as_u64().unwrap() >= 1, "{f:#}");
+    let issues = ask(&s, "issues", json!({ "id": 1 }));
+
+    // The picture is shown, and a description that says nothing is refused with the reason.
+    let alt = find(&issues, "alt-missing");
+    let shown = ask(&s, "context", json!({ "id": 1, "index": alt }));
+    assert!(shown["picture"]["data"].as_str().unwrap().starts_with("data:image/png;base64,iVBOR"), "{shown:#}");
+    let no = call(&s, "decide", json!({ "id": 1, "index": alt, "decision": { "is": "repair", "answer": "image" } })).unwrap_err();
+    assert!(!no.is_empty());
+    assert!(call(&s, "decide", json!({ "id": 1, "index": alt, "decision": { "is": "repair" } })).is_err(), "a description is needed");
+    ask(&s, "decide", json!({ "id": 1, "index": alt, "decision": { "is": "repair", "answer": "A map of the campus" } }));
+
+    // Both lines that look like headings are accepted at once.
+    let like = ask(&s, "accept_like", json!({ "id": 1, "index": find(&issues, "heading-unmarked") }));
+    assert_eq!(like["accepted"], 2);
+    assert_eq!(like["issue"]["decision"]["is"], "repair");
+
+    let saved = ask(&s, "save", json!({ "id": 1 }));
+    assert_eq!(saved["copy"]["name"], "Syllabus - accessible.docx");
+    assert_eq!(saved["upToDate"], true);
+    assert_eq!(saved["copy"]["skipped"], json!([]));
+    assert_eq!(saved["copy"]["counts"]["errors"], 0, "{saved:#}");
+    assert_eq!(std::fs::read(&path).unwrap(), syllabus(), "the original is as it was");
+
+    // A changed mind makes another copy, and the first stays.
+    ask(&s, "decide", json!({ "id": 1, "index": alt, "decision": { "is": "leave" } }));
+    assert_eq!(ask(&s, "save", json!({ "id": 1 }))["copy"]["name"], "Syllabus - accessible (2).docx");
+    assert_eq!(names(t.path()), ["Syllabus - accessible (2).docx", "Syllabus - accessible.docx", "Syllabus.docx"]);
+    let new = ask(&s, "open_copy", json!({ "id": 1 }));
+    assert_eq!(ask(&s, "check", json!({ "id": new["id"] }))["counts"]["errors"], 1);
+}
+
+#[test]
+fn a_file_that_changed_is_not_repaired_by_old_answers() {
+    let t = tempfile::tempdir().unwrap();
+    let path = put(t.path(), "a.docx", &syllabus());
+    let s = Shared::default();
+    s.add(&[path.clone()]);
+    ask(&s, "check", json!({ "id": 1 }));
+    let index = find(&ask(&s, "issues", json!({ "id": 1 })), "heading-unmarked");
+    ask(&s, "accept_like", json!({ "id": 1, "index": index }));
+    std::fs::write(&path, docx(&[text_para("Heading1", "Course outline"), text_para("", BODY)].concat())).unwrap();
+    for name in ["save", "context"] {
+        assert!(call(&s, name, json!({ "id": 1, "index": index })).unwrap_err().contains("changed"));
+    }
+    assert_eq!(names(t.path()), ["a.docx"]);
+    ask(&s, "check", json!({ "id": 1 }));
+    assert_eq!(s.lock().files[0].decisions.len(), 0);
+    std::fs::remove_file(&path).unwrap();
+    assert!(ask(&s, "check", json!({ "id": 1 }))["problem"].as_str().unwrap().contains("no longer there"));
+}
+
+#[test]
+fn files_that_cannot_be_repaired_or_read_say_why() {
+    let t = tempfile::tempdir().unwrap();
+    let s = Shared::default();
+    s.add(&[put(t.path(), "deck.pptx", &pptx()), put(t.path(), "page.html", &page()), put(t.path(), "broken.docx", b"not a zip")]);
+    let deck = ask(&s, "check", json!({ "id": 1 }));
+    assert!(deck["noRepair"].as_str().unwrap().contains("presentations") && deck["counts"]["errors"].as_u64().unwrap() > 0);
+    let web = ask(&s, "check", json!({ "id": 2 }));
+    assert!(web["noRepair"].as_str().unwrap().contains("web pages"));
+    assert_eq!(ask(&s, "check", json!({ "id": 3 }))["state"], "failed");
+    assert!(call(&s, "save", json!({ "id": 1 })).is_err() && call(&s, "issues", json!({ "id": 3 })).is_err() && call(&s, "check", json!({ "id": 99 })).is_err());
+    let slide = ask(&s, "issues", json!({ "id": 1 }));
+    assert!(slide["issues"].as_array().unwrap().iter().any(|i| i["where"] == "Slide 1"));
+}
+
+#[test]
+fn the_window_cannot_name_a_path() {
+    let s = Shared::default();
+    for name in ["add", "report", "path", "../check", ""] {
+        assert!(call(&s, name, json!({ "path": "/etc/passwd" })).is_err(), "{name}");
+    }
+}
+
+fn made() -> Made {
+    Made { words: "December 26, 2026, 3:30 PM".into(), iso: "2026-12-26T15:30:00-05:00".into() }
+}
+
+/// A folder with a repaired file, others, and one that cannot be read.
+fn folder(t: &Path) -> (Shared, Vec<u64>) {
+    put(t, "Syllabus.docx", &syllabus());
+    put(t, "week 1/=SUM(A1) & \"notes\".html".replace(['"', '*'], "").as_str(), &page());
+    put(t, "week 1/deck.pptx", &pptx());
+    put(t, "broken.docx", b"not a zip");
+    put(t, "old.pdf", b"%PDF-1.7");
+    let s = Shared::default();
+    let ids: Vec<u64> = s.add(&[t.to_path_buf()])["added"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
+    for id in &ids {
+        ask(&s, "check", json!({ "id": id }));
+        if s.list().iter().any(|f| f.id == *id && f.automatic > 0) {
+            ask(&s, "save", json!({ "id": id }));
+        }
+    }
+    (s, ids)
+}
+
+#[test]
+fn the_reports_say_the_same_and_pass_their_own_rules() {
+    let t = tempfile::tempdir().unwrap();
+    let (s, ids) = folder(t.path());
+    assert_eq!(ids.len(), 4);
+    for scope in [None, Some(&ids[1..2])] {
+        let html = String::from_utf8(s.report(scope, Format::Html, &made()).unwrap()).unwrap();
+        let r = openstage_a11y::check_bytes("report.html", html.as_bytes(), &Default::default()).unwrap();
+        let bad: Vec<String> = r.findings.iter().map(|f| format!("{} {}", f.key, f.message)).collect();
+        assert!(bad.is_empty(), "the report has issues of its own: {bad:#?}");
+        assert!(html.contains("December 26, 2026") && !html.contains("<outline>"));
+        assert!(!html.contains("http"), "a report asks for nothing from a network");
+        let pdf = s.report(scope, Format::Pdf, &made()).unwrap();
+        assert!(pdf.starts_with(b"%PDF-1.7"));
+    }
+    let html = String::from_utf8(s.report(None, Format::Html, &made()).unwrap()).unwrap();
+    for words in ["Repaired", "Syllabus - accessible.docx", "PDF files (PDF Remediator checks these): 1", "could not be checked", "Issues found in each file", "Section 508: E205.4 (WCAG 2.0, 1.1.1)"] {
+        assert!(html.contains(words), "{words}");
+    }
+    let csv = String::from_utf8(s.report(None, Format::Csv, &made()).unwrap()).unwrap();
+    assert!(csv.lines().all(|l| l.matches("\",\"").count() == 12), "every row has the same cells");
+    assert!(csv.contains("Repaired in the copy") && csv.contains("Not checked"));
+    let json: Value = serde_json::from_slice(&s.report(None, Format::Json, &made()).unwrap()).unwrap();
+    assert_eq!(json["files"].as_array().unwrap().len(), 4);
+    assert!(!json.to_string().contains(&t.path().to_string_lossy().into_owned()), "a report does not name this computer's folders");
+}
+
+#[test]
+fn a_folder_scan_writes_its_reports_in_the_folder() {
+    let t = tempfile::tempdir().unwrap();
+    let (s, ids) = folder(t.path());
+    let args = json!({ "ids": ids, "formats": ["html", "csv", "pdf", "json"], "made": { "words": "today", "iso": "2026-12-26" } });
+    let first = ask(&s, "folder_reports", args.clone());
+    assert_eq!(first["names"], json!(["Accessibility report.html", "Accessibility report.csv", "Accessibility report.pdf", "Accessibility report.json"]));
+    assert_eq!(ask(&s, "folder_reports", args)["names"][0], "Accessibility report (2).html");
+    // Neither the reports nor the copies are checked in the next scan.
+    let again = Shared::default();
+    assert_eq!(again.add(&[t.path().to_path_buf()])["added"].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn two_hundred_files_go_through_by_themselves() {
+    let t = tempfile::tempdir().unwrap();
+    let (a, b, c) = (syllabus(), pptx(), page());
+    for i in 0..200 {
+        match i % 4 {
+            0 => put(t.path(), &format!("{i}.pptx"), &b),
+            1 => put(t.path(), &format!("{i}.html"), &c),
+            _ => put(t.path(), &format!("sub/{i}.docx"), &a),
+        };
+    }
+    let s = Shared::default();
+    let ids: Vec<u64> = s.add(&[t.path().to_path_buf()])["added"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
+    for id in &ids {
+        if ask(&s, "check", json!({ "id": id }))["automatic"].as_u64().unwrap() > 0 {
+            ask(&s, "save", json!({ "id": id }));
+        }
+    }
+    let done = ask(&s, "folder_reports", json!({ "ids": ids, "formats": ["html", "csv", "pdf", "json"], "made": {} }));
+    assert_eq!((ids.len(), done["names"].as_array().unwrap().len(), names(&t.path().join("sub")).len()), (200, 4, 200));
+}

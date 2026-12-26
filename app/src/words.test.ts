@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: Apache-2.0
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Decision, Issue, Offer } from "./api.ts";
+import { addedWords, after, colors, contrast, issueState, languageName, n, nextOpen, now } from "./words.ts";
+
+const offer = (o: Partial<Offer>): Offer => ({ tier: "guided", ask: "nothing", action: "Do it.", ...o }) as Offer;
+const issue = (index: number, is: Decision["is"], o: Offer | null = offer({})): Issue => ({ index, offer: o, decision: { is } }) as unknown as Issue;
+
+test("one and many", () => {
+  assert.equal(n(1, "error"), "1 error");
+  assert.equal(n(0, "error"), "0 errors");
+  assert.equal(n(2, "copy", "copies"), "2 copies");
+});
+
+test("the next issue that waits is after this one, then round from the top", () => {
+  const list = [issue(4, "open"), issue(1, "repair"), issue(7, "open"), issue(2, "open", offer({ tier: "by-hand" })), issue(3, "open", null)];
+  assert.equal(nextOpen(list, 4)?.index, 7);
+  assert.equal(nextOpen(list, 7)?.index, 4);
+  assert.equal(nextOpen([issue(1, "leave"), issue(2, "repair")], 1), null);
+});
+
+test("an issue says what will happen to it", () => {
+  assert.equal(issueState(issue(1, "open", offer({ ask: "description" }))), "Needs your words");
+  assert.equal(issueState(issue(1, "open")), "Needs your OK");
+  assert.equal(issueState(issue(1, "repair")), "Will be repaired");
+  assert.equal(issueState(issue(1, "leave")), "Left as it is");
+  assert.equal(issueState(issue(1, "open", offer({ tier: "by-hand" }))), "Repair in Word");
+  assert.equal(issueState(issue(1, "open", null)), "");
+});
+
+test("what the text becomes follows the answer", () => {
+  assert.equal(after(offer({ ask: "level", after: "Heading 2: Grading" }), "3"), "Heading 3: Grading");
+  assert.equal(after(offer({ ask: "language" }), "es-MX"), languageName("es-MX"));
+  assert.match(languageName("es-MX"), /Spanish.*es-MX/);
+  assert.equal(languageName("not a tag"), "not a tag");
+});
+
+test("contrast is measured as WCAG does", () => {
+  assert.deepEqual(colors("#BBBBBB on #FFFFFF"), { text: "#BBBBBB", behind: "#FFFFFF" });
+  assert.equal(colors("the same words"), null);
+  assert.equal(contrast("#000000", "#FFFFFF"), 21);
+  assert.equal(contrast("#767676", "#FFFFFF").toFixed(2), "4.54");
+});
+
+test("adding files says what was left out", () => {
+  assert.equal(addedWords({ added: [1, 2], already: 1, leftOut: [{ what: "PDF files", count: 3 }] } as never), "2 files added. 1 file was already in the list. Left out: PDF files: 3.");
+  assert.equal(addedWords({ added: [], already: 0, leftOut: [] } as never), "No new files to check.");
+});
+
+test("a report's time carries this computer's time zone", () => {
+  assert.match(now(new Date(2026, 0, 5, 9, 7, 3)).iso, /^2026-01-05T09:07:03[+-]\d\d:\d\d$/);
+});

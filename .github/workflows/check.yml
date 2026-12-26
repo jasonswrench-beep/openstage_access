@@ -1,0 +1,87 @@
+# Runs the tests, builds the program and tries its installer on Windows, for every pull request and every change to main. Nothing is
+# signed or released here. The program it built is kept on the run's page for two weeks, to try it without building it.
+#
+# Actions are pinned to full commit SHAs; the version is in the comment.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-11
+        with:
+          toolchain: stable
+
+      - name: The window's tests
+        working-directory: app
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit 1 }
+          npm test
+          if ($LASTEXITCODE) { exit 1 }
+          npm run typecheck
+          if ($LASTEXITCODE) { exit 1 }
+          node --test ../tools/build-installer.test.mjs
+
+      - name: The checks', repairs' and reports' tests
+        working-directory: core
+        run: cargo test --locked
+
+      # A trial installer, not signed and not kept: a release's is made by the owner (docs/releasing.md).
+      - name: Build the program and a trial installer
+        run: node tools/build-installer.mjs
+
+      # Installed without questions, the way OpenStage Hub does it, the program must open its window and stay open, and
+      # uninstalling must take it away again.
+      - name: Install it, open it and uninstall it
+        run: |
+          $setup = Get-Item app\src-tauri\target\release-files\OpenStage-Access-*-Setup.exe
+          $p = Start-Process $setup /P -PassThru -Wait
+          if ($p.ExitCode) { Write-Output "::error::The installer ended with code $($p.ExitCode)."; exit 1 }
+          $folder = "$env:LOCALAPPDATA\OpenStage Access"
+          Get-ChildItem $folder -Recurse | Select-Object -ExpandProperty FullName
+          foreach ($name in "openstage-access.exe", "uninstall.exe", "LICENSE.txt", "NOTICE.txt") {
+            if (-not (Test-Path "$folder\$name")) { Write-Output "::error::$name was not installed."; exit 1 }
+          }
+          Get-Process openstage-access -ErrorAction SilentlyContinue | Stop-Process
+          $p = Start-Process "$folder\openstage-access.exe" -PassThru
+          Start-Sleep -Seconds 15
+          $p.Refresh()
+          if ($p.HasExited) { Write-Output "::error::It closed by itself, with code $($p.ExitCode)."; exit 1 }
+          Write-Output "The window's title: '$($p.MainWindowTitle)'"
+          if ($p.MainWindowTitle -ne "OpenStage Access") { Write-Output "::error::The window did not open."; exit 1 }
+          Stop-Process -Id $p.Id
+          Wait-Process -Id $p.Id -ErrorAction SilentlyContinue
+          Start-Process "$folder\uninstall.exe" /S -Wait
+          # The uninstaller works from a copy of itself, so it can end a moment after it says so.
+          for ($i = 0; $i -lt 30 -and (Test-Path "$folder\openstage-access.exe"); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path "$folder\openstage-access.exe") { Write-Output "::error::The program is still there after uninstalling."; exit 1 }
+          Write-Output "Uninstalled."
+          exit 0
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: openstage-access-windows
+          path: app/src-tauri/target/release/openstage-access.exe
+          if-no-files-found: error
+          retention-days: 14
