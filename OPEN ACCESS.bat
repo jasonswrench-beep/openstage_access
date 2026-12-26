@@ -17,7 +17,7 @@ set "EXE=%~dp0app\src-tauri\target\release\openstage-access.exe"
 
 REM A program built before its files last changed is out of date, so it is built again.
 if exist "%EXE%" (
-  powershell -NoProfile -Command "$e=(Get-Item -LiteralPath $env:EXE).LastWriteTime; $n=(Get-ChildItem core\src,core\Cargo.toml,app\src,app\web\index.html,app\src-tauri\src,app\src-tauri\build.rs,app\src-tauri\capabilities,app\src-tauri\tauri.conf.json -Recurse -File | Measure-Object -Property LastWriteTime -Maximum).Maximum; if ($n -gt $e) { exit 1 }"
+  powershell -NoProfile -Command "$e=(Get-Item -LiteralPath $env:EXE).LastWriteTime; $n=(Get-ChildItem core\src,core\Cargo.toml,core\Cargo.lock,app\package.json,app\build.mjs,app\web\logo.svg,app\src-tauri\Cargo.toml,app\src-tauri\Cargo.lock,app\src-tauri\icons,app\src,app\web\index.html,app\src-tauri\src,app\src-tauri\build.rs,app\src-tauri\capabilities,app\src-tauri\tauri.conf.json -Recurse -File | Measure-Object -Property LastWriteTime -Maximum).Maximum; if ($n -gt $e) { exit 1 }"
   if not errorlevel 1 goto :run
   echo Access has changed since it was last built, so it is being built again. This takes a minute or two.
   echo.
@@ -37,8 +37,9 @@ if not exist "%~dp0app\node_modules" (
 )
 pushd app
 call npx tauri build --no-bundle
+set BUILT=%errorlevel%
 popd
-if not exist "%EXE%" (
+if not "%BUILT%"=="0" (
   echo.
   echo The build failed. Scroll up to see why.
   pause
