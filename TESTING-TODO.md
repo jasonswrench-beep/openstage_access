@@ -10,13 +10,17 @@
       spacing but kept its line's own size, so levels can look alike. New lists were indented, and gaps made of empty
       lines shrank. Word was not seen to confirm the language repair.
 - [ ] Use the window with NVDA or JAWS, and with Narrator.
-- [ ] Windows high contrast themes, and 200 percent display scaling.
+- [x] The window at 200 and 400 percent, in high contrast colours and by keyboard alone, in a browser (December 26, 2026).
+      Moving in the list of files at 200 percent scrolled the chosen file out of sight; that is corrected.
+- [ ] The same on Windows, with one of its contrast themes and 200 percent display scaling.
 - [ ] Drop files and folders on the window, and close it with answers that are not saved.
 - [ ] A folder on OneDrive, and one that can't be written to.
 - [x] 50 real Word files, the first test in docs/testing-with-real-files.md (December 26, 2026). All 50 were checked, in 2
       to 5 seconds altogether. With every suggestion accepted, 49 copies were made, no words were lost, all 49 opened in
-      LibreOffice, and 1,652 errors and warnings became 429. The originals did not change. It found wrong heading
-      levels, which are corrected in openstage-a11y 0.4.1.
+      LibreOffice, and 1,656 errors and warnings became 463. The originals did not change. Every pair was compared, words
+      and pages. It found wrong heading levels, long numbered headings passed over, first rows that do not name the
+      columns, and forms that lost their empty rows; all are corrected in openstage-a11y 0.4.1 and 0.4.2. A quiz that
+      filled exactly two pages went on to a third.
 - [ ] Look at those 49 copies in Microsoft Word.
 - [x] Old .doc files with Word itself: 18 real ones (December 26, 2026). Word converted 16. With every suggestion accepted,
       15 copies were saved and 469 errors and warnings became 74. The originals did not change, no hidden Word or
@@ -24,6 +28,9 @@
       before Word 2000. To try a folder: in `core`, `cargo run --example old_docs -- FOLDER FOLDER-FOR-COPIES`.
 - [ ] Old .doc files in the window, and one with a password.
 - [ ] The other two tests in docs/testing-with-real-files.md: Word's own checker, and the campus checkers (Ally,
-      Panorama). PowerPoint files and web pages from real courses.
+      Panorama).
+- [x] 40 PowerPoint files and 40 web pages from real courses (December 26, 2026). All were checked. Slides with no title
+      and pictures with no description were counted a second way for the slides, and the numbers agreed. Drawings made of
+      many shapes gave a finding for each shape; now one group is one finding. The largest, 200 slides, took 3.5 seconds.
 - [ ] The signed installer, on a computer that has never had the program. GitHub installs, opens and uninstalls an unsigned
       one for every pull request.

@@ -59,9 +59,15 @@ export class Listbox {
     this.options.find((o) => o.tabIndex === 0)?.focus();
   }
 
-  /** Brings the chosen one into view, without moving the focus. */
+  /** Brings the chosen one into view inside the list, without moving the focus or the page: where the panels stand under
+   *  each other, moving the page would take what the person is on out of sight. */
   reveal(): void {
-    this.options.find((o) => o.dataset["id"] === this.chosen)?.scrollIntoView({ block: "nearest" });
+    const o = this.options.find((x) => x.dataset["id"] === this.chosen);
+    if (!o) return;
+    const list = this.element.getBoundingClientRect();
+    const its = o.getBoundingClientRect();
+    if (its.top < list.top) this.element.scrollTop -= list.top - its.top;
+    else if (its.bottom > list.bottom) this.element.scrollTop += Math.min(its.bottom - list.bottom, its.top - list.top);
   }
 
   private pick(i: number): void {
