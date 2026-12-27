@@ -15,7 +15,7 @@ name = "openstage_access_core"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The suite's accessibility engine (A11Y-1) and its PDF writer, from openstage-core. Both Apache-2.0.
-openstage-a11y = { git = "https://github.com/jasonswrench-beep/openstage-core", tag = "a11y-v0.4.0" }
+openstage-a11y = { git = "https://github.com/jasonswrench-beep/openstage-core", tag = "a11y-v0.4.1" }
 openstage-pdf = { git = "https://github.com/jasonswrench-beep/openstage-core", tag = "pdf-v0.2.0" }
 
 [dev-dependencies]
@@ -24,3 +24,7 @@ tempfile = "3"
 # Setting the PDF's type is far too slow to test without this.
 [profile.dev.package."*"]
 opt-level = 2
+
+# Asking the computer's own Word to make a .docx of an old .doc file. Tauri uses the same crate.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_WindowsAndMessaging"] }

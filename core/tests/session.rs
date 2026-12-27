@@ -203,3 +203,52 @@ fn two_hundred_files_go_through_by_themselves() {
     let done = ask(&s, "folder_reports", json!({ "ids": ids, "formats": ["html", "csv", "pdf", "json"], "made": {} }));
     assert_eq!((ids.len(), done["names"].as_array().unwrap().len(), names(&t.path().join("sub")).len()), (200, 4, 200));
 }
+
+#[test]
+fn an_old_doc_is_read_through_word_and_never_changed() {
+    let t = tempfile::tempdir().unwrap();
+    let old = b"\xd0\xcf\x11\xe0 an old file";
+    let path = put(t.path(), "Outline.doc", old);
+    put(t.path(), "New inside.doc", &syllabus());
+    let times = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let asked = times.clone();
+    let s = Shared::with_word(Box::new(move |doc| {
+        asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if doc.starts_with(b"\xd0\xcf") { Ok(syllabus()) } else { Err("Word could not read it.".into()) }
+    }));
+    s.add(&[path.clone(), t.path().join("New inside.doc")]);
+    let f = ask(&s, "check", json!({ "id": 1 }));
+    assert_eq!((&f["state"], &f["old"], &f["kind"]), (&json!("checked"), &json!(true), &json!("docx")), "{f:#}");
+    let issues = ask(&s, "issues", json!({ "id": 1 }));
+    assert!(issues["limits"][0].as_str().unwrap().contains(".doc file"), "{issues:#}");
+    let alt = find(&issues, "alt-missing");
+    assert!(ask(&s, "context", json!({ "id": 1, "index": alt }))["picture"]["data"].is_string());
+    ask(&s, "decide", json!({ "id": 1, "index": alt, "decision": { "is": "repair", "answer": "A map of the campus" } }));
+    let saved = ask(&s, "save", json!({ "id": 1 }));
+    assert_eq!(saved["copy"]["name"], "Outline - accessible.docx", "{saved:#}");
+    assert_eq!(std::fs::read(&path).unwrap(), old, "the original is as it was");
+    assert_eq!(names(t.path()), ["New inside.doc", "Outline - accessible.docx", "Outline.doc"], "nothing else is left behind");
+
+    // A .docx that is only named .doc is read as it is, and Word is asked once for a file that has not changed.
+    assert_eq!(ask(&s, "check", json!({ "id": 2 }))["state"], "checked");
+    ask(&s, "check", json!({ "id": 1 }));
+    assert_eq!(times.load(std::sync::atomic::Ordering::SeqCst), 1);
+    let made = Made { words: String::new(), iso: String::new() };
+    let csv = String::from_utf8(s.report(None, Format::Csv, &made).unwrap()).unwrap();
+    assert!(csv.contains("Older Word file (.doc)"), "{csv}");
+
+    // A changed original is noticed, and what Word says about it is shown.
+    std::fs::write(&path, b"something else").unwrap();
+    assert!(call(&s, "save", json!({ "id": 1 })).is_err());
+    assert_eq!(ask(&s, "check", json!({ "id": 1 }))["problem"], "Word could not read it.");
+}
+
+#[test]
+fn an_old_doc_without_word_says_so() {
+    let t = tempfile::tempdir().unwrap();
+    let s = Shared::default();
+    s.add(&[put(t.path(), "Outline.doc", b"\xd0\xcf\x11\xe0")]);
+    let f = ask(&s, "check", json!({ "id": 1 }));
+    assert_eq!(f["state"], "failed");
+    assert!(f["problem"].as_str().unwrap().contains("needs Microsoft Word"), "{f:#}");
+}

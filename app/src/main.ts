@@ -134,7 +134,7 @@ function drawIssues(): void {
   } else if (f.state === "failed") {
     note.push(h("p", { class: "problem" }, f.problem ?? ""));
   } else {
-    note.push(h("p", {}, `${KIND[f.kind]}. ${counts(f.counts)}, ${n(f.counts.manual, "manual check")}.`));
+    note.push(h("p", {}, `${f.old ? "Word, older .doc" : KIND[f.kind]}. ${counts(f.counts)}, ${n(f.counts.manual, "manual check")}.`));
     if (f.noRepair) note.push(h("p", { class: "muted" }, f.noRepair));
     if (f.kind === "docx" && !f.noRepair) {
       const waiting = f.open > 0 ? `${n(f.open, "issue")} still ${f.open === 1 ? "waits" : "wait"} for your answer.` : f.chosen + f.byHand > 0 ? "Every repair Access can make has an answer." : "";

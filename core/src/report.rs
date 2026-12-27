@@ -45,6 +45,8 @@ const LEVELS: &str = "An error fails a rule. A warning needs a person to look, b
 struct Part {
     name: String,
     kind: &'static str,
+    /// An old .doc file, checked as the .docx that Word made of it.
+    old: bool,
     /// Why it could not be checked.
     problem: Option<String>,
     counts: Counts,
@@ -53,6 +55,12 @@ struct Part {
     issues: Vec<Issue>,
     manual: Vec<views::Manual>,
     limits: Vec<String>,
+}
+
+impl Part {
+    fn kind_words(&self) -> &'static str {
+        if self.old { "Older Word file (.doc)" } else { kind_words(self.kind) }
+    }
 }
 
 struct CopyPart {
@@ -79,7 +87,7 @@ fn issues(c: &Checked, kind: &str) -> Vec<Issue> {
 fn part(e: &Entry) -> Part {
     let folder = views::folder(e);
     let name = if folder.is_empty() { e.name() } else { format!("{folder}/{}", e.name()) };
-    let mut p = Part { name, kind: e.kind, problem: None, counts: Counts::default(), copy: None, issues: Vec::new(), manual: Vec::new(), limits: Vec::new() };
+    let mut p = Part { name, kind: e.kind, old: e.is_old(), problem: None, counts: Counts::default(), copy: None, issues: Vec::new(), manual: Vec::new(), limits: Vec::new() };
     let c = match &e.state {
         State::Checked(c) => c,
         State::Failed(why) => {
@@ -102,7 +110,7 @@ fn part(e: &Entry) -> Part {
     }
     p.issues = issues(shown, e.kind);
     p.manual = views::manual(shown);
-    p.limits = shown.report.limits.clone();
+    p.limits = views::limits(e, shown);
     p
 }
 
@@ -202,7 +210,7 @@ fn summary(parts: &[Part], left_out: &[(String, usize)], b: &mut Vec<Block>) {
     let mut links = vec![None];
     for (i, p) in parts.iter().enumerate() {
         let num = |c: usize| if p.problem.is_some() { "Not checked".to_string() } else { c.to_string() };
-        rows.push(vec![p.name.clone(), kind_words(p.kind).into(), num(p.counts.errors), num(p.counts.warnings), num(p.counts.manual), p.copy.as_ref().map_or(0, |c| c.fixed.len()).to_string()]);
+        rows.push(vec![p.name.clone(), p.kind_words().into(), num(p.counts.errors), num(p.counts.warnings), num(p.counts.manual), p.copy.as_ref().map_or(0, |c| c.fixed.len()).to_string()]);
         links.push(Some(format!("file-{}", i + 1)));
     }
     b.push(Block::Table("Issues found in each file, before any repair".into(), rows, links));
@@ -242,10 +250,10 @@ fn file_part(p: &Part, id: Option<String>, level: u8, b: &mut Vec<Block>) {
         level
     };
     if let Some(why) = &p.problem {
-        b.push(Block::Para(plain(format!("{}, not checked. {why}", kind_words(p.kind)))));
+        b.push(Block::Para(plain(format!("{}, not checked. {why}", p.kind_words()))));
         return;
     }
-    b.push(Block::Para(plain(format!("{}: {}.", kind_words(p.kind), count_words(p.counts)))));
+    b.push(Block::Para(plain(format!("{}: {}.", p.kind_words(), count_words(p.counts)))));
     if let Some(c) = &p.copy {
         b.push(Block::Para(plain(format!("A repaired copy was saved as {}. The original was not changed. Still to do in the copy: {}.", c.name, count_words(c.left)))));
         if !c.fixed.is_empty() {
@@ -434,7 +442,7 @@ fn csv(parts: &[Part]) -> String {
         let copy = p.copy.as_ref().map_or("", |c| c.name.as_str());
         let mut line = |severity: &str, state: &str, i: &Issue| {
             let wcag = i.wcag.iter().map(|c| c.number.as_str()).collect::<Vec<_>>().join(" ");
-            o.push_str(&row(&[&p.name, kind_words(p.kind), severity, state, &i.title, &i.place, &i.message, &i.fix, &i.count.to_string(), &i.rule, &wcag, i.section508.as_deref().unwrap_or(""), copy]));
+            o.push_str(&row(&[&p.name, p.kind_words(), severity, state, &i.title, &i.place, &i.message, &i.fix, &i.count.to_string(), &i.rule, &wcag, i.section508.as_deref().unwrap_or(""), copy]));
         };
         for i in p.copy.iter().flat_map(|c| &c.fixed) {
             line(i.severity.word(), "Repaired in the copy", i);
@@ -445,12 +453,12 @@ fn csv(parts: &[Part]) -> String {
         for m in &p.manual {
             let wcag = m.wcag.iter().map(|c| c.number.as_str()).collect::<Vec<_>>().join(" ");
             let s508 = views::section_508(&m.rule, &m.wcag.iter().map(|c| c.number.clone()).collect::<Vec<_>>());
-            o.push_str(&row(&[&p.name, kind_words(p.kind), Severity::Manual.word(), "To do", &m.title, "", &m.message, "", "1", &m.rule, &wcag, s508.as_deref().unwrap_or(""), copy]));
+            o.push_str(&row(&[&p.name, p.kind_words(), Severity::Manual.word(), "To do", &m.title, "", &m.message, "", "1", &m.rule, &wcag, s508.as_deref().unwrap_or(""), copy]));
         }
         if let Some(why) = &p.problem {
-            o.push_str(&row(&[&p.name, kind_words(p.kind), "", "Not checked", "", "", why, "", "", "", "", "", ""]));
+            o.push_str(&row(&[&p.name, p.kind_words(), "", "Not checked", "", "", why, "", "", "", "", "", ""]));
         } else if p.issues.is_empty() && p.manual.is_empty() {
-            o.push_str(&row(&[&p.name, kind_words(p.kind), "", "Nothing found", "", "", "", "", "0", "", "", "", copy]));
+            o.push_str(&row(&[&p.name, p.kind_words(), "", "Nothing found", "", "", "", "", "0", "", "", "", copy]));
         }
     }
     o
@@ -462,7 +470,7 @@ fn as_json(files: &[Entry], parts: &[Part], left_out: &[(String, usize)], made: 
         .zip(parts)
         .map(|(e, p)| {
             let copy = e.copy.as_ref().zip(p.copy.as_ref()).map(|(c, v)| json!({ "name": v.name, "counts": v.left, "repaired": c.done, "notRepaired": c.skipped, "report": c.checked.report }));
-            json!({ "name": p.name, "kind": p.kind, "problem": p.problem, "counts": p.counts, "report": e.checked().map(|c| &c.report), "copy": copy })
+            json!({ "name": p.name, "kind": p.kind, "convertedFromDoc": p.old && e.checked().is_some(), "problem": p.problem, "counts": p.counts, "report": e.checked().map(|c| &c.report), "copy": copy })
         })
         .collect();
     let mut total = Counts::default();

@@ -8,6 +8,8 @@ pub mod files;
 pub mod report;
 pub mod session;
 pub mod views;
+#[cfg(windows)]
+pub mod word;
 
 /// The program's version, for its reports.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
