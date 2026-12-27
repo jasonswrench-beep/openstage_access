@@ -21,14 +21,20 @@
       and pages. It found wrong heading levels, long numbered headings passed over, first rows that do not name the
       columns, and forms that lost their empty rows; all are corrected in openstage-a11y 0.4.1 to 0.4.3. A
       quiz that filled exactly two pages went on to a third, and now keeps to its two.
+- [x] The same 50 files after the Panorama test below, with openstage-a11y 0.4.4 (December 27, 2026): 1,542 errors and warnings
+      became 362 (outlines are now one issue each, so there are fewer to begin with). Every typed number shows as it did. Eight
+      of the 49 copies have one or two pages more or fewer.
 - [ ] Look at those 49 copies in Microsoft Word.
 - [x] Old .doc files with Word itself: 18 real ones (December 26, 2026). Word converted 16. With every suggestion accepted,
       15 copies were saved and 469 errors and warnings became 74. The originals did not change, no hidden Word or
       temporary folder was left, and a Word that was already open was not touched. Word refused two, both made
       before Word 2000. To try a folder: in `core`, `cargo run --example old_docs -- FOLDER FOLDER-FOR-COPIES`.
 - [ ] Old .doc files in the window, one with a password, and one that was downloaded.
-- [ ] The other two tests in docs/testing-with-real-files.md: Word's own checker, and the campus checkers (Ally,
-      Panorama).
+- [x] Five repaired files in YuJa Panorama, by the author (December 27, 2026), with openstage-a11y 0.4.3. One reached 100 and one
+      98. The others kept their scores: outlines of several levels were only partly made lists, tables had no caption
+      that Panorama saw, and pictures had no description. The first two are corrected in 0.4.4, and Access now asks for the
+      descriptions before it saves.
+- [ ] The same five files in Panorama again with 0.4.4, and in Ally. Word's own checker.
 - [x] 40 PowerPoint files and 40 web pages from real courses (December 26, 2026). All were checked. Slides with no title
       and pictures with no description were counted a second way for the slides, and the numbers agreed. Drawings made of
       many shapes gave a finding for each shape; now one group is one finding. The largest, 200 slides, took 3.5 seconds.

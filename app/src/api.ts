@@ -24,6 +24,9 @@ export interface FileView {
   open: number;
   /** How many of those have a suggestion that can be accepted as it is. */
   suggested: number;
+  /** How many pictures and tables wait for a description or a caption that only the person can write. */
+  pictures: number;
+  tables: number;
   byHand: number;
   automatic: number;
   upToDate: boolean;
