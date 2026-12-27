@@ -243,6 +243,42 @@ fn an_old_doc_is_read_through_word_and_never_changed() {
     assert_eq!(ask(&s, "check", json!({ "id": 1 }))["problem"], "Word could not read it.");
 }
 
+/// Windows notes on a file that it came from the internet. Word is not given such a file, and a copy keeps the note.
+#[cfg(windows)]
+#[test]
+fn a_downloaded_file_stays_marked() {
+    let t = tempfile::tempdir().unwrap();
+    let note = |name: &str| std::path::PathBuf::from(format!("{}:Zone.Identifier", t.path().join(name).display()));
+    let s = Shared::with_word(Box::new(|_| panic!("Word is not asked")));
+    s.add(&[put(t.path(), "a.doc", b"\xd0\xcf\x11\xe0"), put(t.path(), "b.docx", &syllabus())]);
+    for name in ["a.doc", "b.docx"] {
+        std::fs::write(note(name), "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.org/private\r\n").unwrap();
+    }
+    assert!(ask(&s, "check", json!({ "id": 1 }))["problem"].as_str().unwrap().contains("Unblock"));
+    ask(&s, "check", json!({ "id": 2 }));
+    ask(&s, "accept_all", json!({ "id": 2 }));
+    ask(&s, "save", json!({ "id": 2 }));
+    let kept = std::fs::read_to_string(note("b - accessible.docx")).unwrap();
+    assert!(kept.contains("ZoneId=3") && !kept.contains("example.org"), "{kept}");
+}
+
+/// A page can name a picture on another computer. Asking Windows for it would sign the person in there.
+#[test]
+fn a_page_can_not_send_access_to_another_computer() {
+    let t = tempfile::tempdir().unwrap();
+    std::fs::create_dir(t.path().join("in")).unwrap();
+    put(t.path(), "out.png", b"outside");
+    let page = |src: &str| format!("<!doctype html><html lang=\"en\"><head><title>A page</title></head><body><h1>A page</h1><img src=\"{src}\"></body></html>");
+    for (i, src) in ["..\\out.png", "%2e%2e%5Cout.png", "\\\\localhost\\x\\out.png", "../out.png"].iter().enumerate() {
+        let s = Shared::default();
+        s.add(&[put(&t.path().join("in"), &format!("{i}.html"), page(src).as_bytes())]);
+        ask(&s, "check", json!({ "id": 1 }));
+        let issues = ask(&s, "issues", json!({ "id": 1 }));
+        let c = ask(&s, "context", json!({ "id": 1, "index": find(&issues, "alt-missing") }));
+        assert!(c["picture"].is_object() && c["picture"]["data"].is_null(), "{src}: {c}");
+    }
+}
+
 #[test]
 fn an_old_doc_without_word_says_so() {
     let t = tempfile::tempdir().unwrap();

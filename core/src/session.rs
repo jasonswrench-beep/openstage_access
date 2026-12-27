@@ -135,6 +135,8 @@ pub struct Shared {
 type Answer<T> = Result<T, String>;
 
 pub const NO_WORD: &str = "Access needs Microsoft Word on this computer to read an old .doc file. Save the file as .docx in another program, and check that instead.";
+/// Word would open it hidden, without its Protected View.
+const DOWNLOADED: &str = "Windows notes that this old .doc file came from the internet or by email, so Access does not have Word open it by itself. If you trust it, open it in Word, choose Enable Editing, save it as .docx, and check that instead. Or right-click the file, choose Properties, tick Unblock, and check it again.";
 /// How much of what Word made is kept at once, in bytes. The rest is made again when it is needed.
 const KEEP: usize = 300_000_000;
 
@@ -289,6 +291,7 @@ impl Shared {
             Some((m, docx)) if *m == mark => docx.clone(),
             // Some files named .doc are .docx files inside.
             _ if bytes.starts_with(b"PK") => Arc::new(bytes),
+            _ if self.convert.is_some() && files::from_internet(&e.path) => return Err(DOWNLOADED.into()),
             _ => Arc::new(self.as_docx(&bytes)?),
         };
         let checked = Checked { mark, ..check_word(&e.engine_name(), &docx)? };
@@ -308,9 +311,9 @@ impl Shared {
         let c = e.checked().ok_or("This file has not been checked.")?;
         let bytes = self.as_checked(&e, c)?.ok_or("The file has changed since it was checked. Check it again.")?;
         let folder = e.path.parent().map(Path::to_path_buf).unwrap_or_default();
-        // The engine gives only paths inside the page's own folder.
+        // Only a file inside the page's own folder: a page could name one on another computer.
         let load = |name: &str| {
-            let path = folder.join(name);
+            let path = openstage_a11y::paths::on_disk(&folder, name)?;
             let small = std::fs::metadata(&path).map_or(false, |m| m.is_file() && m.len() <= LARGEST_PICTURE as u64);
             small.then(|| std::fs::read(&path).ok()).flatten()
         };
@@ -424,6 +427,9 @@ impl Shared {
         }
         let extension = e.path.extension().filter(|_| !e.is_old()).map(|x| x.to_string_lossy().into_owned()).unwrap_or_else(|| "docx".into());
         let path = write_new(&e.path, folder, COPY_ENDING, &extension, &made.bytes)?;
+        if files::from_internet(&e.path) {
+            files::mark_from_internet(&path);
+        }
         let checked = check_word(&name_of(&path), &made.bytes)?;
         self.with(id, |e| {
             e.copy = Some(Copy { path, done: made.done, skipped: made.skipped, choices, checked });

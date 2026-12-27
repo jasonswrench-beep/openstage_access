@@ -17,16 +17,16 @@
 - [ ] A folder on OneDrive, and one that can't be written to.
 - [x] 50 real Word files, the first test in docs/testing-with-real-files.md (December 26, 2026). All 50 were checked, in 2
       to 5 seconds altogether. With every suggestion accepted, 49 copies were made, no words were lost, all 49 opened in
-      LibreOffice, and 1,656 errors and warnings became 463. The originals did not change. Every pair was compared, words
+      LibreOffice, and 1,656 errors and warnings became 442. The originals did not change. Every pair was compared, words
       and pages. It found wrong heading levels, long numbered headings passed over, first rows that do not name the
-      columns, and forms that lost their empty rows; all are corrected in openstage-a11y 0.4.1 and 0.4.2. A quiz that
-      filled exactly two pages went on to a third.
+      columns, and forms that lost their empty rows; all are corrected in openstage-a11y 0.4.1 to 0.4.3. A
+      quiz that filled exactly two pages went on to a third, and now keeps to its two.
 - [ ] Look at those 49 copies in Microsoft Word.
 - [x] Old .doc files with Word itself: 18 real ones (December 26, 2026). Word converted 16. With every suggestion accepted,
       15 copies were saved and 469 errors and warnings became 74. The originals did not change, no hidden Word or
       temporary folder was left, and a Word that was already open was not touched. Word refused two, both made
       before Word 2000. To try a folder: in `core`, `cargo run --example old_docs -- FOLDER FOLDER-FOR-COPIES`.
-- [ ] Old .doc files in the window, and one with a password.
+- [ ] Old .doc files in the window, one with a password, and one that was downloaded.
 - [ ] The other two tests in docs/testing-with-real-files.md: Word's own checker, and the campus checkers (Ally,
       Panorama).
 - [x] 40 PowerPoint files and 40 web pages from real courses (December 26, 2026). All were checked. Slides with no title
