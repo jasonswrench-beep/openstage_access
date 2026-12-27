@@ -87,6 +87,10 @@ impl Entry {
     pub fn is_old(&self) -> bool {
         is_old(&self.path)
     }
+    /// Whether an issue still waits, with a suggestion that can be accepted as it is.
+    pub fn suggested(&self, o: &Offer) -> bool {
+        o.tier == Tier::Guided && !views::needs_answer(o) && self.decision(o) == Decision::Open
+    }
     /// The name the engine is told: it goes by the ending.
     fn engine_name(&self) -> String {
         if self.is_old() { format!("{}x", self.name()) } else { self.name() }
@@ -354,7 +358,7 @@ impl Shared {
         let accepted = self.with(id, |e| {
             let c = e.checked().ok_or("This file has not been checked.")?;
             let rule = c.offers.get(index).ok_or("This issue cannot be repaired here.")?.rule.clone();
-            let alike: Vec<String> = c.offers.iter().filter(|o| o.rule == rule && o.tier == Tier::Guided && !views::needs_answer(o) && e.decision(o) == Decision::Open).map(|o| o.id.clone()).collect();
+            let alike: Vec<String> = c.offers.iter().filter(|o| o.rule == rule && e.suggested(o)).map(|o| o.id.clone()).collect();
             for id in &alike {
                 e.decisions.insert(id.clone(), Decision::Repair { answer: None, decorative: false });
             }
@@ -363,6 +367,17 @@ impl Shared {
         let mut v = self.one(id, index)?;
         v["accepted"] = json!(accepted);
         Ok(v)
+    }
+
+    /// Accepts every suggestion in a file that is still open. What needs a person's own words goes on waiting.
+    pub fn accept_all(&self, id: u64) -> Answer<Value> {
+        self.with(id, |e| {
+            let c = e.checked().ok_or("This file has not been checked.")?;
+            let all: Vec<String> = c.offers.iter().filter(|o| e.suggested(o)).map(|o| o.id.clone()).collect();
+            let accepted = all.len();
+            e.decisions.extend(all.into_iter().map(|id| (id, Decision::Repair { answer: None, decorative: false })));
+            Ok(json!({ "file": views::file(e), "accepted": accepted }))
+        })
     }
 
     fn one(&self, id: u64, index: usize) -> Answer<Value> {
@@ -518,6 +533,7 @@ pub fn call(s: &Shared, name: &str, args: Value) -> Answer<Value> {
         "context" => s.context(a.id, a.index),
         "decide" => s.decide(a.id, a.index, a.decision),
         "accept_like" => s.accept_like(a.id, a.index),
+        "accept_all" => s.accept_all(a.id),
         "save" => v(s.save(a.id, None)?),
         "open_copy" => s.open_copy(a.id),
         "remove" => {

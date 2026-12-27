@@ -8,7 +8,8 @@ report a problem.
 
 1. Put copies of about 50 faculty files in one folder: Word, PowerPoint and web pages, old and new, long and short.
    Include a few older `.doc` files, and some with tables, pictures, text boxes, equations, footnotes and tracked changes.
-2. In Access, choose **Check a folder**, tick **Save repaired copies**, and choose that folder.
+2. In Access, choose **Check a folder**, choose **Save copies with every suggestion accepted too**, and choose
+   that folder.
 3. Write down: did it finish by itself? How long did it take? Could any file not be checked, and what did it say?
 4. Open ten of the repaired copies in Word. Does Word offer to repair any of them? Does the page look the same?
 

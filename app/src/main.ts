@@ -6,7 +6,7 @@ import { issueDetail, manualDetail } from "./detail.ts";
 import { box, button, confirm, h } from "./dom.ts";
 import { icon } from "./icons.ts";
 import { Listbox } from "./listbox.ts";
-import { addedWords, counts, fileState, issueState, KIND, n, nextOpen, now, SEVERITY } from "./words.ts";
+import { addedWords, counts, fileState, issueState, KIND, n, nextOpen, now, SEVERITY, suggested } from "./words.ts";
 
 declare const __VERSION__: string;
 
@@ -141,6 +141,7 @@ function drawIssues(): void {
       const save = button(f.chosen > 0 ? `Save a repaired copy (${n(f.chosen, "repair")})` : "Save a repaired copy", () => void saveCopy(), { primary: true, icon: "save", keys: "Control+S" });
       save.disabled = f.chosen === 0 || f.upToDate || work !== null;
       tools.push(save);
+      if (f.suggested > 1) tools.push(button(`Accept all ${f.suggested} suggestions\u2026`, () => void acceptAll()));
       if (waiting) note.push(h("p", { class: "muted" }, waiting));
     }
     if (f.copy) note.push(copyNote(f));
@@ -196,7 +197,7 @@ function drawDetail(): void {
   const issue = chosenIssue();
   const m = issueId?.startsWith("m") ? found?.manual[Number(issueId.slice(1))] : undefined;
   if (f && issue) {
-    const alike = found!.issues.filter((i) => i.rule === issue.rule && i.offer?.tier === "guided" && i.decision.is === "open" && (i.offer.ask === "nothing" || i.offer.suggestion !== undefined)).length;
+    const alike = found!.issues.filter((i) => i.rule === issue.rule && suggested(i)).length;
     detail.replaceChildren(...issueDetail(issue, f, context, alike, { decide, acceptLike: () => void acceptLike(), open: (copy) => void openInProgram(copy), step }));
   } else if (m) {
     detail.replaceChildren(...manualDetail(m));
@@ -288,7 +289,7 @@ async function onward(from: number, words: string): Promise<void> {
   } else {
     drawIssues();
     drawDetail();
-    byId("detail-title").focus();
+    (document.getElementById("detail-title") ?? issueTitle).focus();
     say(`${words} Every repair Access can make has an answer.${file()?.chosen ? " Save the repaired copy when you are ready." : ""}`);
   }
 }
@@ -310,7 +311,7 @@ async function decide(decision: Decision): Promise<string | null> {
 async function acceptLike(): Promise<void> {
   const [id, issue] = [shown, chosenIssue()];
   if (id === null || !issue) return;
-  const alike = found!.issues.filter((i) => i.rule === issue.rule && i.offer?.tier === "guided" && i.decision.is === "open" && (i.offer.ask === "nothing" || i.offer.suggestion !== undefined));
+  const alike = found!.issues.filter((i) => i.rule === issue.rule && suggested(i));
   // Guided repairs are shown before they are accepted, all of them.
   const rows = alike.map((i) => h("tr", {}, h("td", {}, i.offer!.before || i.where), h("td", {}, i.offer!.after || i.offer!.action)));
   const table = h("div", { class: "scroll scroll--tall", tabindex: "0", role: "region", "aria-label": "The repairs" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Now"), h("th", { scope: "col" }, "After the repair"))), h("tbody", {}, ...rows)));
@@ -323,6 +324,25 @@ async function acceptLike(): Promise<void> {
   found = all;
   put(all.file);
   await onward(issue.index, `${n(got.accepted, "repair")} accepted.`);
+}
+
+/** Accepts every suggestion in the file. They are all shown first, and each can still be changed after. */
+async function acceptAll(): Promise<void> {
+  const id = shown;
+  if (id === null || !found || busy()) return;
+  const all = found.issues.filter(suggested);
+  if (all.length === 0) return;
+  const rows = all.map((i) => h("tr", {}, h("td", {}, i.title), h("td", {}, i.offer!.before || i.where), h("td", {}, i.offer!.after || i.offer!.action)));
+  const head = ["Issue", "Now", "After the repair"].map((t) => h("th", { scope: "col" }, t));
+  const table = h("div", { class: "scroll scroll--tall", tabindex: "0", role: "region", "aria-label": "The suggestions" }, h("table", {}, h("thead", {}, h("tr", {}, ...head)), h("tbody", {}, ...rows)));
+  const words = "Look through them first: a suggestion can be wrong. You can still change or leave each one before you save. Issues that need your own words, such as descriptions of pictures, go on waiting.";
+  if (!(await box(`Accept all ${all.length} suggestions?`, [h("p", {}, words), table], `Accept all ${all.length}`, "Go back", () => true))) return;
+  const got = await act(() => api.acceptAll(id));
+  const fresh = got && shown === id ? await act(() => api.issues(id)) : null;
+  if (!got || !fresh || shown !== id) return;
+  found = fresh;
+  put(fresh.file);
+  await onward(chosenIssue()?.index ?? -1, `${n(got.accepted, "suggestion")} accepted.`);
 }
 
 // ---- files ----
@@ -526,23 +546,30 @@ async function saveReport(): Promise<void> {
   if (name) say(`Saved ${name}.`);
 }
 
-/** A folder scan that needs nobody: check everything, repair what needs no asking, and write the reports. */
+/** A folder scan that needs nobody: check everything, save the repaired copies that were asked for, and write the reports. */
 async function scanFolder(): Promise<void> {
   if (busy()) return;
-  const repairs = choice("checkbox", "repairs", "yes", "Save repaired copies of Word files, with the repairs that need no asking", false);
+  const repairs = h(
+    "fieldset",
+    {},
+    h("legend", {}, "Repaired copies of Word files"),
+    choice("radio", "repairs", "none", "Don\u2019t save copies", true),
+    choice("radio", "repairs", "sure", "Save copies with the repairs that need no asking, such as the document\u2019s title", false),
+    choice("radio", "repairs", "all", "Save copies with every suggestion accepted too", false),
+  );
   const reports = h("fieldset", {}, h("legend", {}, "Reports to save in the folder"), ...FORMATS.map((k) => choice("checkbox", "formats", k.id, k.words, k.id === "html" || k.id === "csv")));
   const answer = await box(
     "Check a folder",
     [
       h("p", {}, "Access checks every Word, PowerPoint and HTML file in the folder and the folders inside it. You can leave it to work."),
       repairs,
-      h("p", { class: "hint" }, "Such as the document's title and language. Each copy goes beside its original, which is not changed."),
+      h("p", { class: "hint" }, "Each copy goes beside its original, which is not changed. A suggestion can be wrong, such as the level of a heading, so look through those copies before you use them."),
       reports,
       h("p", { class: "hint" }, "They go in a new folder named \u201cAccessibility reports\u201d inside the one you choose."),
     ],
     "Choose the folder\u2026",
     "Cancel",
-    () => ({ repairs: chosen("repairs").length > 0, formats: chosen("formats") as Format[] }),
+    () => ({ repairs: chosen("repairs")[0], formats: chosen("formats") as Format[] }),
   );
   if (!answer) return;
   const added = await act(api.chooseFolder);
@@ -555,8 +582,14 @@ async function scanFolder(): Promise<void> {
   const mine = () => files.filter((f) => ids.includes(f.id));
   const parts: string[] = [];
   let problems = mine().filter((f) => f.state === "failed").map((f) => `${f.name}: ${f.problem ?? ""}`);
-  if (all && answer.repairs) {
-    const made = await saveCopies(mine().filter((f) => f.automatic > 0).map((f) => f.id));
+  if (all && answer.repairs === "all") {
+    all = await each(mine().filter((f) => f.suggested > 0).map((f) => f.id), "Accepting the suggestions", async (id) => {
+      const got = await act(() => api.acceptAll(id));
+      if (got) put(got.file);
+    });
+  }
+  if (all && answer.repairs !== "none") {
+    const made = await saveCopies(mine().filter((f) => (answer.repairs === "all" ? f.chosen : f.automatic) > 0).map((f) => f.id));
     parts.push(`${n(made.saved, "repaired copy", "repaired copies")} saved.`);
     problems = [...problems, ...made.problems];
     all = made.all;

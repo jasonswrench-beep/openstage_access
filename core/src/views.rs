@@ -208,6 +208,8 @@ pub struct FileView {
     /// How many repairs the next copy would hold, how many still wait for an answer, and how many a person does in Word.
     pub chosen: usize,
     pub open: usize,
+    /// How many of those have a suggestion that can be accepted as it is.
+    pub suggested: usize,
     pub by_hand: usize,
     /// How many of the chosen need no asking.
     pub automatic: usize,
@@ -239,6 +241,7 @@ pub fn file(e: &Entry) -> FileView {
         no_repair: None,
         chosen: 0,
         open: 0,
+        suggested: 0,
         by_hand: 0,
         automatic: 0,
         up_to_date: false,
@@ -267,7 +270,10 @@ pub fn file(e: &Entry) -> FileView {
                         v.automatic += usize::from(o.tier == Tier::Automatic);
                     }
                     Decision::Open if o.tier == Tier::ByHand => v.by_hand += 1,
-                    Decision::Open => v.open += 1,
+                    Decision::Open => {
+                        v.open += 1;
+                        v.suggested += usize::from(e.suggested(o));
+                    }
                     Decision::Leave => {}
                 }
             }

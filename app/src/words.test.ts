@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Decision, Issue, Offer } from "./api.ts";
-import { addedWords, after, colors, contrast, issueState, languageName, n, nextOpen, now } from "./words.ts";
+import { addedWords, after, colors, contrast, issueState, languageName, n, nextOpen, now, suggested } from "./words.ts";
 
 const offer = (o: Partial<Offer>): Offer => ({ tier: "guided", ask: "nothing", action: "Do it.", ...o }) as Offer;
 const issue = (index: number, is: Decision["is"], o: Offer | null = offer({})): Issue => ({ index, offer: o, decision: { is } }) as unknown as Issue;
@@ -50,4 +50,10 @@ test("adding files says what was left out", () => {
 
 test("a report's time carries this computer's time zone", () => {
   assert.match(now(new Date(2026, 0, 5, 9, 7, 3)).iso, /^2026-01-05T09:07:03[+-]\d\d:\d\d$/);
+});
+
+test("only a suggestion that waits and needs no words can be accepted with the others", () => {
+  assert.ok(suggested(issue(1, "open")));
+  assert.ok(suggested(issue(1, "open", offer({ ask: "level", suggestion: "2" }))));
+  for (const i of [issue(1, "leave"), issue(1, "open", null), issue(1, "open", offer({ ask: "description" })), issue(1, "open", offer({ tier: "by-hand" }))]) assert.ok(!suggested(i));
 });
