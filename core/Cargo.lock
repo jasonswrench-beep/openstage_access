@@ -335,8 +335,8 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "openstage-a11y"
-version = "0.4.2"
-source = "git+https://github.com/jasonswrench-beep/openstage-core?rev=2e9e5c77bb036d1cab18449d5bce286adad4a03e#2e9e5c77bb036d1cab18449d5bce286adad4a03e"
+version = "0.4.3"
+source = "git+https://github.com/jasonswrench-beep/openstage-core?rev=90acf87c49db66c88a3a5389f43b1572ec34c57e#90acf87c49db66c88a3a5389f43b1572ec34c57e"
 dependencies = [
  "flate2",
  "serde",

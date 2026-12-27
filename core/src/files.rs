@@ -170,6 +170,31 @@ pub fn write_new(path: &Path, folder: Option<&Path>, ending: &str, extension: &s
     Err(format!("There are already a thousand copies of {stem} in {}.", folder.display()))
 }
 
+/// Whether Windows notes that a file came from the internet or by email. Word opens such a file in Protected View.
+pub fn from_internet(path: &Path) -> bool {
+    cfg!(windows) && std::fs::read(zone_of(path)).is_ok_and(|note| is_internet_zone(&String::from_utf8_lossy(&note)))
+}
+
+/// Gives a file that Access made the note that its original has, so that Word is as careful with it. Only the note
+/// itself: where the original came from is left out. A disk that can't hold such a note had none on the original.
+pub fn mark_from_internet(path: &Path) {
+    if cfg!(windows) {
+        let _ = std::fs::write(zone_of(path), "[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
+}
+
+/// Windows keeps the note in a second stream of the file.
+fn zone_of(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(":Zone.Identifier");
+    name.into()
+}
+
+/// Zone 3 is the internet and 4 the sites Windows restricts.
+fn is_internet_zone(note: &str) -> bool {
+    note.lines().filter_map(|l| l.trim().strip_prefix("ZoneId=")).any(|z| z.trim().parse::<u32>().is_ok_and(|z| z >= 3))
+}
+
 fn cannot_write(folder: &Path, e: &std::io::Error) -> String {
     let why = match e.kind() {
         std::io::ErrorKind::PermissionDenied => "you do not have permission to save there".to_string(),
@@ -222,6 +247,19 @@ mod tests {
         let a = touch(t.path(), "a.docx");
         let f = find(&[a.clone(), a, touch(t.path(), "b.txt")]);
         assert_eq!((f.files.len(), f.left_out.len()), (1, 1));
+    }
+
+    #[test]
+    fn a_note_that_a_file_came_from_the_internet_is_read_and_passed_on() {
+        assert!(is_internet_zone("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.org/"));
+        assert!(is_internet_zone("ZoneId=4"));
+        assert!(!is_internet_zone("[ZoneTransfer]\r\nZoneId=1\r\n") && !is_internet_zone(""));
+        let t = tempfile::tempdir().unwrap();
+        let a = touch(t.path(), "a.docx");
+        assert!(!from_internet(&a));
+        mark_from_internet(&a);
+        assert_eq!(from_internet(&a), cfg!(windows));
+        assert_eq!(std::fs::read(&a).unwrap(), b"x");
     }
 
     #[test]
