@@ -130,6 +130,8 @@ fn one(word: &mut Option<Word>, doc: &[u8]) -> Result<Vec<u8>, String> {
     let (from, to) = (folder.0.join("file.doc"), folder.0.join("file.docx"));
     std::fs::write(&from, doc).map_err(|_| NO_ROOM)?;
     if let Err(e) = w.save_as_docx(&from, &to) {
+        #[cfg(debug_assertions)]
+        eprintln!("Word's own reason: {e:?}");
         return Err(if e.code() == WRONG_PASSWORD { PASSWORD } else { NOT_READ }.into());
     }
     std::fs::read(&to).map_err(|_| NOT_READ.into())

@@ -23,15 +23,21 @@ fn main() {
         let start = Instant::now();
         let f = call(&s, "check", json!({ "id": id })).unwrap();
         let took = start.elapsed().as_secs_f32();
+        let same = if std::fs::read(&path).unwrap() == before { "original unchanged" } else { "ORIGINAL CHANGED" };
         if f["state"] != "checked" {
-            println!("{id}: {took:.1} s, not checked: {}", f["problem"]);
+            println!("{id}: {took:.1} s, not checked: {}, {same}, begins {:02x?}, then {:02x?}", f["problem"], before.get(..4), before.get(512..514));
             continue;
         }
+        // Everything Access suggests is accepted. What needs a person's own words is refused, and left.
+        let issues = call(&s, "issues", json!({ "id": id })).unwrap();
+        for i in issues["issues"].as_array().unwrap() {
+            let _ = call(&s, "decide", json!({ "id": id, "index": i["index"], "decision": { "is": "repair" } }));
+        }
         let copy = match s.save(id, Some(to)) {
-            Ok(_) => "copy saved".to_string(),
+            Ok(f) => format!("copy saved with {} repairs, left {}", f.copy.as_ref().map_or(0, |c| c.done), f.copy.as_ref().map_or(json!(null), |c| json!(c.counts))),
             Err(why) => format!("no copy: {why}"),
         };
-        let same = if std::fs::read(&path).unwrap() == before { "original unchanged" } else { "ORIGINAL CHANGED" };
+        let same = if std::fs::read(&path).unwrap() == before { same } else { "ORIGINAL CHANGED" };
         println!("{id}: {took:.1} s, {}, {copy}, {same}", f["counts"]);
     }
     word::finish();
