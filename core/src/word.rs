@@ -29,6 +29,7 @@ const BUSY: Duration = Duration::from_secs(10);
 const NOT_STARTED: &str = "Microsoft Word could not be started to read this old .doc file. Open Word yourself to see if it asks for something, close it, and check the file again.";
 const TOO_LONG: &str = "Microsoft Word took too long to read this old .doc file. Open it in Word, save it as .docx, and check that instead.";
 const NOT_READ: &str = "Microsoft Word could not read this old .doc file. Open it in Word, save it as .docx, and check that instead.";
+const TOO_OLD: &str = "This file comes from a version of Word older than Word 97, and Word is usually set not to open files that old. Save it as .docx in another program that can open it, or ask your computer support, and check that instead.";
 const PASSWORD: &str = "This file is protected with a password. Open it in Word, save it as .docx without the password, and check that instead.";
 const NO_ROOM: &str = "A temporary copy of this old .doc file could not be made. Check that the computer has free space, and check the file again.";
 
@@ -132,9 +133,20 @@ fn one(word: &mut Option<Word>, doc: &[u8]) -> Result<Vec<u8>, String> {
     if let Err(e) = w.save_as_docx(&from, &to) {
         #[cfg(debug_assertions)]
         eprintln!("Word's own reason: {e:?}");
-        return Err(if e.code() == WRONG_PASSWORD { PASSWORD } else { NOT_READ }.into());
+        return Err(why(e.code(), doc).into());
     }
     std::fs::read(&to).map_err(|_| NOT_READ.into())
+}
+
+/// What to tell the person when Word refuses a file.
+fn why(code: HRESULT, doc: &[u8]) -> &'static str {
+    // The text of a Word 6 or 95 file begins with these two bytes, after the first 512.
+    let too_old = doc.get(512..514) == Some(&[0xdc, 0xa5]);
+    match code {
+        WRONG_PASSWORD => PASSWORD,
+        _ if too_old => TOO_OLD,
+        _ => NOT_READ,
+    }
 }
 
 /// A temporary folder, taken away with what is in it.
@@ -376,6 +388,16 @@ mod tests {
         // Its own error number comes through: this key is there already.
         assert_eq!(call(&on, "Add", vec!["key".into(), 8.into()]).err().map(|e| e.code()), Some(HRESULT(0x800A_01C9_u32 as i32)));
         assert!(call(&on, "NoSuchPart", vec![missing()]).is_err());
+    }
+
+    #[test]
+    fn a_refused_file_gets_a_reason() {
+        let file = |mark: [u8; 2]| [vec![0; 512], mark.to_vec()].concat();
+        let refused = HRESULT(0x800A_18A0_u32 as i32);
+        assert_eq!(why(refused, &file([0xdc, 0xa5])), TOO_OLD);
+        assert_eq!(why(refused, &file([0xec, 0xa5])), NOT_READ);
+        assert_eq!(why(refused, b"short"), NOT_READ);
+        assert_eq!(why(WRONG_PASSWORD, &file([0xec, 0xa5])), PASSWORD);
     }
 
     #[test]

@@ -18,9 +18,11 @@
       LibreOffice, and 1,652 errors and warnings became 429. The originals did not change. It found wrong heading
       levels, which are corrected in openstage-a11y 0.4.1.
 - [ ] Look at those 49 copies in Microsoft Word.
-- [ ] Old .doc files, on a computer with Word: check a folder of them, and one with a password. Do it while a file of
-      your own is open in Word, which should not notice. To try a folder at once: in `core`,
-      `cargo run --example old_docs -- FOLDER FOLDER-FOR-COPIES`.
+- [x] Old .doc files with Word itself: 18 real ones (December 26, 2026). Word converted 16. With every suggestion accepted,
+      15 copies were saved and 469 errors and warnings became 74. The originals did not change, no hidden Word or
+      temporary folder was left, and a Word that was already open was not touched. Word refused two, one of them made
+      before Word 97. To try a folder: in `core`, `cargo run --example old_docs -- FOLDER FOLDER-FOR-COPIES`.
+- [ ] Old .doc files in the window, and one with a password.
 - [ ] The other two tests in docs/testing-with-real-files.md: Word's own checker, and the campus checkers (Ally,
       Panorama). PowerPoint files and web pages from real courses.
 - [ ] The signed installer, on a computer that has never had the program. GitHub installs, opens and uninstalls an unsigned
