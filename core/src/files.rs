@@ -15,11 +15,17 @@ pub const REPORT_FOLDER: &str = "Accessibility reports";
 /// A kind of file that is checked.
 pub fn kind(path: &Path) -> Option<&'static str> {
     match extension(path).as_str() {
-        "docx" => Some("docx"),
+        // The old kind is turned into a .docx in memory before it is checked.
+        "docx" | "doc" => Some("docx"),
         "pptx" => Some("pptx"),
         "html" | "htm" => Some("html"),
         _ => None,
     }
+}
+
+/// Whether it is a Word file of the kind before 2007, which only Word itself can read well.
+pub fn is_old(path: &Path) -> bool {
+    extension(path) == "doc"
 }
 
 fn extension(path: &Path) -> String {
@@ -30,7 +36,7 @@ fn extension(path: &Path) -> String {
 fn left_out(path: &Path) -> Option<&'static str> {
     match extension(path).as_str() {
         "pdf" => Some("PDF files (PDF Remediator checks these)"),
-        "doc" | "ppt" => Some("Word and PowerPoint files in the older .doc and .ppt formats (save them as .docx or .pptx first)"),
+        "ppt" => Some("PowerPoint files in the older .ppt format (save them as .pptx first)"),
         "docm" | "pptm" | "dotx" | "potx" => Some("Word and PowerPoint files with macros, and templates"),
         "xls" | "xlsx" | "xlsm" => Some("Excel files"),
         "epub" => Some("EPUB books"),
@@ -75,7 +81,7 @@ pub fn find(chosen: &[PathBuf]) -> Found {
                 if let Some(why) = left_out(&file) {
                     leave(why, 1);
                 }
-            } else if original_of(&file).map_or(false, |o| names.contains(&o)) {
+            } else if originals_of(&file).iter().any(|o| names.contains(o)) {
                 leave("Repaired copies whose originals are in the same folder", 1);
             } else if found.files.len() >= MOST_FILES {
                 leave("Files past the first 10,000", 1);
@@ -127,11 +133,11 @@ fn plain_stem(path: &Path) -> String {
     whole.filter(|s| !s.is_empty()).map(str::to_string).unwrap_or(stem)
 }
 
-/// The original a repaired copy was made from, by its name.
-fn original_of(path: &Path) -> Option<PathBuf> {
+/// What a repaired copy may have been made from, by its name: a file of its own kind, or an old .doc.
+fn originals_of(path: &Path) -> Vec<PathBuf> {
     let stem = plain_stem(path);
-    let original = path.with_file_name(format!("{stem}.{}", path.extension()?.to_string_lossy()));
-    (original != path).then_some(original)
+    let Some(own) = path.extension().map(|e| e.to_string_lossy().into_owned()).filter(|_| path.file_stem().is_some_and(|s| s.to_string_lossy() != stem.as_str())) else { return Vec::new() };
+    [own.as_str(), "doc", "DOC"].map(|e| path.with_file_name(format!("{stem}.{e}"))).into()
 }
 
 /// Writes a new file beside `path`, or in `folder`, named `<name><ending>.<extension>`, with a number after it when
@@ -199,14 +205,14 @@ mod tests {
     #[test]
     fn a_folder_gives_its_files_and_says_what_was_left_out() {
         let t = tempfile::tempdir().unwrap();
-        for n in ["b.docx", "A.DOCX", "sub/c.pptx", "sub/page.htm", "~$b.docx", ".hidden.docx", "old.doc", "one.pdf", "two.pdf", "notes.txt", "b - accessible.docx", "b - accessible (2).docx", "alone - accessible.docx", "Accessibility reports/x.html"] {
+        for n in ["b.docx", "A.DOCX", "sub/c.pptx", "sub/page.htm", "~$b.docx", ".hidden.docx", "old.doc", "one.pdf", "two.pdf", "notes.txt", "b - accessible.docx", "b - accessible (2).docx", "old - accessible.docx", "slides.ppt", "alone - accessible.docx", "Accessibility reports/x.html"] {
             touch(t.path(), n);
         }
         let f = find(&[t.path().to_path_buf()]);
         let names: Vec<String> = f.files.iter().map(|(p, _)| p.strip_prefix(t.path()).unwrap().to_string_lossy().replace('\\', "/")).collect();
-        assert_eq!(names, ["A.DOCX", "alone - accessible.docx", "b.docx", "sub/c.pptx", "sub/page.htm"]);
+        assert_eq!(names, ["A.DOCX", "alone - accessible.docx", "b.docx", "old.doc", "sub/c.pptx", "sub/page.htm"]);
         let count = |w: &str| f.left_out.iter().find(|l| l.0.contains(w)).map(|l| l.1);
-        assert_eq!((count("PDF"), count(".doc"), count("Repaired copies")), (Some(2), Some(1), Some(2)));
+        assert_eq!((count("PDF"), count(".ppt"), count("Repaired copies")), (Some(2), Some(1), Some(3)));
         assert_eq!(f.left_out.len(), 3, "a text file is not worth a word");
     }
 

@@ -7,6 +7,8 @@
 
 use openstage_access_core::report::{Format, Made};
 use openstage_access_core::session::{call, Shared};
+#[cfg(windows)]
+use openstage_access_core::word;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -36,7 +38,7 @@ async fn access(files: Files<'_>, name: String, args: Value) -> Result<Value, St
 #[tauri::command]
 async fn choose_files(window: WebviewWindow, files: Files<'_>) -> Result<Value, String> {
     let files = files.inner().clone();
-    let kinds = ["docx", "pptx", "html", "htm"];
+    let kinds = ["docx", "doc", "pptx", "html", "htm"];
     let ask = window.dialog().file().set_parent(&window).set_title("Add files to check").add_filter("Word, PowerPoint and HTML files", &kinds);
     apart(move || Ok(ask.blocking_pick_files().map_or(Value::Null, |p| files.add(&paths(p))))).await
 }
@@ -103,7 +105,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .manage(Arc::new(Shared::default()))
+        .manage(Arc::new(session()))
         .invoke_handler(tauri::generate_handler![access, choose_files, choose_folder, save_report, save_in, open_file, show_file])
         .on_window_event(|window, event| {
             let WindowEvent::DragDrop(drop) = event else { return };
@@ -123,8 +125,24 @@ pub fn run() {
                 _ => {}
             }
         })
-        .run(tauri::generate_context!())
-        .expect("OpenStage Access could not start");
+        .build(tauri::generate_context!())
+        .expect("OpenStage Access could not start")
+        .run(|_, event| {
+            #[cfg(windows)]
+            if let tauri::RunEvent::Exit = event {
+                word::finish();
+            }
+            #[cfg(not(windows))]
+            let _ = event;
+        });
+}
+
+/// On Windows, old .doc files are read through the computer's own Word.
+fn session() -> Shared {
+    #[cfg(windows)]
+    return Shared::with_word(Box::new(word::convert));
+    #[cfg(not(windows))]
+    Shared::default()
 }
 
 fn drop_words(window: &tauri::Window, name: &str, what: Value) {

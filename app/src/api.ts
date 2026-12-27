@@ -14,6 +14,8 @@ export interface FileView {
   name: string;
   folder: string;
   kind: "docx" | "pptx" | "html";
+  /** An old .doc file, checked as the .docx that Word makes of it. */
+  old: boolean;
   state: "waiting" | "checked" | "failed";
   problem?: string;
   counts: Counts;

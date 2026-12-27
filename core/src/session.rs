@@ -4,7 +4,7 @@
 //! The window talks to this through [`call`], which names files by number and never by path: a path comes only from the
 //! person, through the computer's own file boxes or by dropping files on the window ([`Shared::add`]).
 
-use crate::files::{self, cannot_read, find, write_new, COPY_ENDING, REPORT_FOLDER};
+use crate::files::{self, cannot_read, find, is_old, write_new, COPY_ENDING, REPORT_FOLDER};
 use crate::report::{self, Format, Made};
 use crate::views::{self, FileView, Issue};
 use openstage_a11y::context::context;
@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// The largest picture sent to the window, in bytes.
 const LARGEST_PICTURE: usize = 24 * 1024 * 1024;
@@ -76,11 +76,20 @@ pub struct Entry {
     /// By the offer's id.
     pub decisions: HashMap<String, Decision>,
     pub copy: Option<Copy>,
+    /// For an old .doc file, the .docx that Word made of it and the mark of the file it was made from.
+    pub docx: Option<(u64, Arc<Vec<u8>>)>,
 }
 
 impl Entry {
     pub fn name(&self) -> String {
         name_of(&self.path)
+    }
+    pub fn is_old(&self) -> bool {
+        is_old(&self.path)
+    }
+    /// The name the engine is told: it goes by the ending.
+    fn engine_name(&self) -> String {
+        if self.is_old() { format!("{}x", self.name()) } else { self.name() }
     }
     /// What was decided about an offer. A repair that needs no asking is made unless the person leaves it out.
     pub fn decision(&self, o: &Offer) -> Decision {
@@ -109,11 +118,21 @@ pub struct Session {
     pub left_out: BTreeMap<String, usize>,
 }
 
+/// Makes a .docx of the contents of an old .doc file, or says why it could not.
+pub type Convert = Box<dyn Fn(&[u8]) -> Result<Vec<u8>, String> + Send + Sync>;
+
 /// The session, shared by the window's calls. The slow work is done outside the lock.
-#[derive(Debug, Default)]
-pub struct Shared(Mutex<Session>);
+#[derive(Default)]
+pub struct Shared {
+    session: Mutex<Session>,
+    convert: Option<Convert>,
+}
 
 type Answer<T> = Result<T, String>;
+
+pub const NO_WORD: &str = "Access needs Microsoft Word on this computer to read an old .doc file. Save the file as .docx in another program, and check that instead.";
+/// How much of what Word made is kept at once, in bytes. The rest is made again when it is needed.
+const KEEP: usize = 300_000_000;
 
 const GONE: &str = "This file is no longer in the list.";
 
@@ -136,14 +155,13 @@ fn why(e: Error) -> String {
 }
 
 /// Checks a file as it is now.
-fn check(path: &Path, kind: &str) -> Answer<Checked> {
-    let bytes = std::fs::read(path).map_err(|e| cannot_read(&e))?;
+fn check(path: &Path, kind: &str, bytes: &[u8]) -> Answer<Checked> {
     if kind == "docx" {
-        return check_word(&name_of(path), &bytes);
+        return check_word(&name_of(path), bytes);
     }
     let report = check_path(path, &Options::default()).map_err(why)?;
     let what = if kind == "pptx" { "presentations" } else { "web pages" };
-    Ok(Checked { report, offers: Vec::new(), no_repair: Some(format!("Access checks {what} but does not repair them yet. Each issue says what to do.")), mark: mark_of(&bytes) })
+    Ok(Checked { report, offers: Vec::new(), no_repair: Some(format!("Access checks {what} but does not repair them yet. Each issue says what to do.")), mark: mark_of(bytes) })
 }
 
 fn check_word(name: &str, bytes: &[u8]) -> Answer<Checked> {
@@ -162,9 +180,14 @@ fn check_word(name: &str, bytes: &[u8]) -> Answer<Checked> {
 }
 
 impl Shared {
+    /// A session that can also read old .doc files, through `convert`.
+    pub fn with_word(convert: Convert) -> Shared {
+        Shared { convert: Some(convert), ..Shared::default() }
+    }
+
     pub fn lock(&self) -> MutexGuard<'_, Session> {
         // A call that failed half way leaves nothing half changed, so the session is still good.
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.session.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn with<T>(&self, id: u64, f: impl FnOnce(&mut Entry) -> Answer<T>) -> Answer<T> {
@@ -188,7 +211,7 @@ impl Shared {
             s.next += 1;
             let id = s.next;
             let kind = files::kind(&path).unwrap_or("html");
-            s.files.push(Entry { id, path, root, kind, state: State::Waiting, decisions: HashMap::new(), copy: None });
+            s.files.push(Entry { id, path, root, kind, state: State::Waiting, decisions: HashMap::new(), copy: None, docx: None });
             ids.push(id);
         }
         for (what, n) in &found.left_out {
@@ -205,8 +228,15 @@ impl Shared {
     /// Checks a file, or checks it again. Decisions stay for the issues that are still there.
     pub fn check(&self, id: u64) -> Answer<FileView> {
         let e = self.entry(id)?;
-        let done = check(&e.path, e.kind);
+        let done = self.check_now(&e);
+        if let Ok((_, Some((_, docx)))) = &done {
+            self.make_room(id, docx.len());
+        }
         self.with(id, |e| {
+            let done = done.map(|(new, docx)| {
+                e.docx = docx;
+                new
+            });
             match done {
                 Ok(new) => {
                     if let Some(old) = e.checked().filter(|old| old.mark != new.mark) {
@@ -225,21 +255,54 @@ impl Shared {
         })
     }
 
+    /// Lets go of what Word made for other files, the first ones first, until `more` fits beside it.
+    fn make_room(&self, id: u64, more: usize) {
+        let mut session = self.lock();
+        let size = |e: &Entry| e.docx.as_ref().map_or(0, |(_, d)| d.len());
+        let mut kept = more + session.files.iter().filter(|e| e.id != id).map(size).sum::<usize>();
+        for e in session.files.iter_mut().filter(|e| e.id != id) {
+            if kept <= KEEP {
+                break;
+            }
+            kept -= size(e);
+            e.docx = None;
+        }
+    }
+
+    fn as_docx(&self, doc: &[u8]) -> Answer<Vec<u8>> {
+        self.convert.as_ref().ok_or(NO_WORD)?(doc)
+    }
+
+    /// Checks a file as it is now. For an old .doc file it also gives the .docx that was checked.
+    #[allow(clippy::type_complexity)]
+    fn check_now(&self, e: &Entry) -> Answer<(Checked, Option<(u64, Arc<Vec<u8>>)>)> {
+        let bytes = std::fs::read(&e.path).map_err(|e| cannot_read(&e))?;
+        if !e.is_old() {
+            return Ok((check(&e.path, e.kind, &bytes)?, None));
+        }
+        let mark = mark_of(&bytes);
+        let docx = match &e.docx {
+            Some((m, docx)) if *m == mark => docx.clone(),
+            // Some files named .doc are .docx files inside.
+            _ if bytes.starts_with(b"PK") => Arc::new(bytes),
+            _ => Arc::new(self.as_docx(&bytes)?),
+        };
+        let checked = Checked { mark, ..check_word(&e.engine_name(), &docx)? };
+        Ok((checked, Some((mark, docx))))
+    }
+
     pub fn issues(&self, id: u64) -> Answer<Value> {
         let e = self.entry(id)?;
         let c = e.checked().ok_or("This file has not been checked.")?;
         let issues: Vec<Issue> = (0..c.report.findings.len()).map(|i| views::issue(c, e.kind, i, c.offers.get(i).map_or(Decision::Open, |o| e.decision(o)))).collect();
-        Ok(json!({ "file": views::file(&e), "issues": issues, "manual": views::manual(c), "limits": c.report.limits }))
+        Ok(json!({ "file": views::file(&e), "issues": issues, "manual": views::manual(c), "limits": views::limits(&e, c) }))
     }
 
     /// What to show beside an issue. A picture comes as a `data:` address.
     pub fn context(&self, id: u64, index: usize) -> Answer<Value> {
         let e = self.entry(id)?;
-        let mark = e.checked().ok_or("This file has not been checked.")?.mark;
-        let bytes = std::fs::read(&e.path).map_err(|e| cannot_read(&e))?;
-        if mark_of(&bytes) != mark {
-            return Err("The file has changed since it was checked. Check it again.".into());
-        }
+        let c = e.checked().ok_or("This file has not been checked.")?;
+        let bytes = self.as_checked(&e, c)?.ok_or("The file has changed since it was checked. Check it again.")?;
         let folder = e.path.parent().map(Path::to_path_buf).unwrap_or_default();
         // The engine gives only paths inside the page's own folder.
         let load = |name: &str| {
@@ -247,7 +310,7 @@ impl Shared {
             let small = std::fs::metadata(&path).map_or(false, |m| m.is_file() && m.len() <= LARGEST_PICTURE as u64);
             small.then(|| std::fs::read(&path).ok()).flatten()
         };
-        let c = context(&e.name(), &bytes, index, &Options::default(), &load).map_err(why)?;
+        let c = context(&e.engine_name(), &bytes, index, &Options::default(), &load).map_err(why)?;
         let mut v = serde_json::to_value(&c).map_err(|e| e.to_string())?;
         if let Some(p) = c.picture.filter(|p| !p.bytes.is_empty() && p.bytes.len() <= LARGEST_PICTURE) {
             v["picture"]["data"] = json!(format!("data:{};base64,{}", p.media, base64(&p.bytes)));
@@ -271,7 +334,7 @@ impl Shared {
                 }
                 let choice = Choice { id: offer.id.clone(), answer: answer.clone(), decorative };
                 let bytes = self.unchanged(&e, c)?;
-                let tried = repair(&e.name(), &bytes, &[choice], false, &Options::default()).map_err(why)?;
+                let tried = repair(&e.engine_name(), &bytes, &[choice], false, &Options::default()).map_err(why)?;
                 if let Some(s) = tried.skipped.first() {
                     return Err(s.reason.clone());
                 }
@@ -309,14 +372,22 @@ impl Shared {
         Ok(json!({ "file": views::file(&e), "issue": issue }))
     }
 
-    /// The file's bytes, when they are the ones that were checked: every choice is a place in them.
-    fn unchanged(&self, e: &Entry, c: &Checked) -> Answer<Vec<u8>> {
+    /// What was checked, or nothing when the file has changed since: every choice is a place in it.
+    fn as_checked(&self, e: &Entry, c: &Checked) -> Answer<Option<Arc<Vec<u8>>>> {
         let bytes = std::fs::read(&e.path).map_err(|e| cannot_read(&e))?;
-        if mark_of(&bytes) == c.mark {
-            Ok(bytes)
-        } else {
-            Err("The file has changed since it was checked, so nothing was repaired. Check it again.".into())
+        if mark_of(&bytes) != c.mark {
+            return Ok(None);
         }
+        Ok(Some(match &e.docx {
+            Some((_, docx)) => docx.clone(),
+            // It was let go to save memory, so Word makes it again.
+            None if e.is_old() && !bytes.starts_with(b"PK") => Arc::new(self.as_docx(&bytes)?),
+            None => Arc::new(bytes),
+        }))
+    }
+
+    fn unchanged(&self, e: &Entry, c: &Checked) -> Answer<Arc<Vec<u8>>> {
+        self.as_checked(e, c)?.ok_or_else(|| "The file has changed since it was checked, so nothing was repaired. Check it again.".into())
     }
 
     /// Saves a repaired copy beside the original, or in `folder`, with every repair chosen. The original is only read.
@@ -331,12 +402,12 @@ impl Shared {
             return Err("No repair has been chosen, so there is nothing to save.".into());
         }
         let bytes = self.unchanged(&e, c)?;
-        let made = repair(&e.name(), &bytes, &choices, false, &Options::default()).map_err(why)?;
+        let made = repair(&e.engine_name(), &bytes, &choices, false, &Options::default()).map_err(why)?;
         if made.done.is_empty() {
             let reason = made.skipped.first().map(|s| s.reason.clone()).unwrap_or_default();
             return Err(format!("None of the repairs could be made, so nothing was saved. {reason}"));
         }
-        let extension = e.path.extension().map(|x| x.to_string_lossy().into_owned()).unwrap_or_else(|| "docx".into());
+        let extension = e.path.extension().filter(|_| !e.is_old()).map(|x| x.to_string_lossy().into_owned()).unwrap_or_else(|| "docx".into());
         let path = write_new(&e.path, folder, COPY_ENDING, &extension, &made.bytes)?;
         let checked = check_word(&name_of(&path), &made.bytes)?;
         self.with(id, |e| {

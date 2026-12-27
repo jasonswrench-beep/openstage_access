@@ -2388,6 +2388,7 @@ dependencies = [
  "openstage-pdf",
  "serde",
  "serde_json",
+ "windows",
 ]
 
 [[package]]

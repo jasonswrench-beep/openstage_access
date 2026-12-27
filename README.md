@@ -14,6 +14,9 @@ originals are never changed: a repaired copy is saved beside the original under 
   ([A11Y-1](https://github.com/jasonswrench-beep/openstage-core/blob/main/specs/a11y/A11Y-1.md), which follow WCAG 2.1
   AA). Each issue is an error or a warning, with where it is, why it matters, its WCAG criterion and its Section 508
   reference. What only a person can judge is listed as a manual check. What could not be checked is said too.
+- **Reads older `.doc` files** on Windows when Microsoft Word is on the computer. Word makes a `.docx` of a temporary
+  copy, hidden, and Access checks that. The `.doc` itself is never changed, and a repaired copy is saved as `.docx`.
+  Older `.ppt` files have to be saved as `.pptx` first.
 - **Shows** the part of the file each issue is about: the picture, or the words around it.
 - **Repairs Word files**, in three ways:
   - *By itself*: repairs with one right answer, such as the document's title and language.

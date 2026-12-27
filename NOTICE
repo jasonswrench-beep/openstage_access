@@ -28,6 +28,11 @@ API, @tauri-apps/api, bundled into the window)
   Apache License 2.0 or MIT License
   https://tauri.app
 
+windows (calling Microsoft Word on the computer to read old .doc files; linked into the Windows program)
+  Copyright (c) Microsoft Corporation
+  Apache License 2.0 or MIT License
+  https://github.com/microsoft/windows-rs
+
 serde and serde_json (reading and writing JSON; linked into the program)
   Copyright (c) Erick Tryzelaar and David Tolnay
   Apache License 2.0 or MIT License

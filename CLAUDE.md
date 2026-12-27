@@ -8,8 +8,9 @@ Specification" (December 7, 2026). The first release checks all three kinds of f
 
 - `core/`: Rust, everything but the window. `files.rs` finds files and names copies, `session.rs` is the list of files
   with each one's decisions (every call the window makes goes through `call`), `views.rs` is what the window is told,
-  and `report.rs` writes the reports. The checks and repairs themselves are `openstage-a11y`, and the PDF writer is
-  `openstage-pdf`, both from openstage-core.
+  and `report.rs` writes the reports. `word.rs` (Windows only) has the computer's own Word make a
+  .docx of an old .doc. The checks and repairs themselves are `openstage-a11y`, and the PDF writer is `openstage-pdf`,
+  both from openstage-core.
 - `app/`: the Tauri program. `src/main.ts` is the window, `src/detail.ts` the chosen issue, `src/words.ts` the
   sentences (tested apart from the page), `src/listbox.ts` the lists, `src/dom.ts` small helpers. Plain TypeScript,
   no framework, bundled by esbuild. `src-tauri/` has the file boxes, opening files, and nothing else.

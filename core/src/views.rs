@@ -194,6 +194,8 @@ pub struct FileView {
     /// The folder it is in, from the folder that was chosen; empty when it was chosen by itself.
     pub folder: String,
     pub kind: String,
+    /// An old .doc file: what was checked is the .docx that Word made of it.
+    pub old: bool,
     /// `waiting`, `checked` or `failed`.
     pub state: &'static str,
     /// Why it could not be checked.
@@ -230,6 +232,7 @@ pub fn file(e: &Entry) -> FileView {
         name: e.name(),
         folder: folder(e),
         kind: e.kind.into(),
+        old: e.is_old(),
         state: "waiting",
         problem: None,
         counts: Counts::default(),
@@ -278,4 +281,12 @@ pub fn file(e: &Entry) -> FileView {
 /// What an answer is, for the window's fields.
 pub fn needs_answer(o: &Offer) -> bool {
     o.ask != Ask::Nothing && o.suggestion.is_none()
+}
+
+const OLD: &str = "This is an older .doc file. What was checked is the .docx that Word makes of it, which can differ a little from the original.";
+
+/// What was not checked, or not as it stands.
+pub fn limits(e: &Entry, c: &Checked) -> Vec<String> {
+    let old = e.is_old().then(|| OLD.to_string());
+    old.into_iter().chain(c.report.limits.iter().cloned()).collect()
 }
