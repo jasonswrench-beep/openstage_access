@@ -252,3 +252,24 @@ fn an_old_doc_without_word_says_so() {
     assert_eq!(f["state"], "failed");
     assert!(f["problem"].as_str().unwrap().contains("needs Microsoft Word"), "{f:#}");
 }
+
+#[test]
+fn every_suggestion_is_accepted_at_once_but_no_words_are_made_up() {
+    let t = tempfile::tempdir().unwrap();
+    let s = Shared::default();
+    s.add(&[put(t.path(), "a.docx", &syllabus())]);
+    assert!(call(&s, "accept_all", json!({ "id": 1 })).is_err(), "it has not been checked");
+    let before = ask(&s, "check", json!({ "id": 1 }));
+    let issues = ask(&s, "issues", json!({ "id": 1 }));
+    // One heading was left as it is on purpose, and stays so.
+    ask(&s, "decide", json!({ "id": 1, "index": find(&issues, "heading-unmarked"), "decision": { "is": "leave" } }));
+    let got = ask(&s, "accept_all", json!({ "id": 1 }));
+    assert_eq!(got["accepted"].as_u64().unwrap() + 1, before["suggested"].as_u64().unwrap(), "{before:#}");
+    assert_eq!(got["file"]["suggested"], 0);
+    let after = ask(&s, "issues", json!({ "id": 1 }));
+    let state = |rule: &str| after["issues"].as_array().unwrap().iter().filter(|i| i["rule"] == rule).map(|i| i["decision"]["is"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!(state("alt-missing"), ["open"], "a picture waits for a person's words");
+    assert_eq!(state("heading-unmarked"), ["leave", "repair"]);
+    assert_eq!(ask(&s, "accept_all", json!({ "id": 1 }))["accepted"], 0);
+    assert_eq!(ask(&s, "save", json!({ "id": 1 }))["copy"]["skipped"], json!([]));
+}

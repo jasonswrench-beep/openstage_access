@@ -28,11 +28,8 @@ fn main() {
             println!("{id}: {took:.1} s, not checked: {}, {same}, begins {:02x?}, then {:02x?}", f["problem"], before.get(..4), before.get(512..514));
             continue;
         }
-        // Everything Access suggests is accepted. What needs a person's own words is refused, and left.
-        let issues = call(&s, "issues", json!({ "id": id })).unwrap();
-        for i in issues["issues"].as_array().unwrap() {
-            let _ = call(&s, "decide", json!({ "id": id, "index": i["index"], "decision": { "is": "repair" } }));
-        }
+        // Everything Access suggests is accepted. What needs a person's own words is left.
+        call(&s, "accept_all", json!({ "id": id })).unwrap();
         let copy = match s.save(id, Some(to)) {
             Ok(f) => format!("copy saved with {} repairs, left {}", f.copy.as_ref().map_or(0, |c| c.done), f.copy.as_ref().map_or(json!(null), |c| json!(c.counts))),
             Err(why) => format!("no copy: {why}"),

@@ -28,7 +28,7 @@ Specification" (December 7, 2026). The first release checks all three kinds of f
 - **The page never names a file's path.** The Rust side keeps the paths; the page sends a file's number. A new command
   needs a permission in `capabilities/default.json`; `page.test.ts` compares the two.
 - **A person decides.** Only repairs with one right answer are chosen beforehand. Everything else waits for an answer,
-  shown before and after, and a description of a picture is never made up.
+  shown before and after, or for a whole folder when the person chose that. A description of a picture is never made up.
 - **Honest numbers.** Counts are Access's own. Say what was not checked. Never claim a file is fully accessible, and
   never imitate another checker's score.
 - **A new check or repair is made in openstage-core first**, so the other tools get it too. `CORE-REQUESTS.md` lists

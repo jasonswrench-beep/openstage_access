@@ -22,6 +22,8 @@ export interface FileView {
   noRepair?: string;
   chosen: number;
   open: number;
+  /** How many of those have a suggestion that can be accepted as it is. */
+  suggested: number;
   byHand: number;
   automatic: number;
   upToDate: boolean;
@@ -88,6 +90,7 @@ export const api = {
   context: (id: number, index: number) => access<Context>("context", { id, index }),
   decide: (id: number, index: number, decision: Decision) => access<{ file: FileView; issue: Issue }>("decide", { id, index, decision }),
   acceptLike: (id: number, index: number) => access<{ file: FileView; issue: Issue; accepted: number }>("accept_like", { id, index }),
+  acceptAll: (id: number) => access<{ file: FileView; accepted: number }>("accept_all", { id }),
   save: (id: number) => access<FileView>("save", { id }),
   openCopy: (id: number) => access<{ id: number }>("open_copy", { id }),
   remove: (id: number) => access<null>("remove", { id }),

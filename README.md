@@ -21,12 +21,13 @@ originals are never changed: a repaired copy is saved beside the original under 
 - **Repairs Word files**, in three ways:
   - *By itself*: repairs with one right answer, such as the document's title and language.
   - *With your OK*: you see the text now and after the repair, and accept it, change it or leave it. Issues of one
-    kind can be accepted together.
+    kind, or every suggestion in a file, can be accepted together once you have seen them.
   - *In your words*: descriptions of pictures, which a program can't write for you. A picture can be marked as
     decorative instead.
 - **Reports only** for PowerPoint and HTML files. Repairs for those come later.
 - **Checks whole folders** without anyone watching: every file in the folder and the folders inside it, repaired
-  copies if you ask for them, and reports with a summary table, saved in a folder named "Accessibility reports".
+  copies if you ask for them (with or without every suggestion accepted), and reports with a summary table, saved in a
+  folder named "Accessibility reports".
 - **Reports** as a web page (HTML), PDF, spreadsheet (CSV) or JSON. The web page and the PDF are accessible
   themselves.
 
