@@ -357,20 +357,6 @@ mod tests {
     use super::*;
     use windows::Win32::System::Com::CLSCTX_INPROC_SERVER;
 
-    /// Run by hand on a computer with Word: `cargo test -- --ignored`, with OLD_DOC naming a .doc file.
-    #[test]
-    #[ignore = "needs Microsoft Word"]
-    fn word_makes_a_docx() {
-        let doc = std::fs::read(std::env::var("OLD_DOC").expect("OLD_DOC names a .doc file")).unwrap();
-        for _ in 0..2 {
-            assert!(convert(&doc).unwrap().starts_with(b"PK"));
-        }
-        // Whatever Word makes of this, it answers without asking anyone.
-        let _ = convert(b"not a Word file at all \x00\x01");
-        finish();
-        assert_eq!(PROCESS.load(Ordering::SeqCst), 0);
-    }
-
     /// The same way of asking, tried on an object that every Windows computer has.
     #[test]
     fn parts_are_asked_by_name() {

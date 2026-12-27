@@ -19,8 +19,8 @@
       levels, which are corrected in openstage-a11y 0.4.1.
 - [ ] Look at those 49 copies in Microsoft Word.
 - [ ] Old .doc files, on a computer with Word: check a folder of them, and one with a password. Do it while a file of
-      your own is open in Word, which should not notice. The reader itself has a test for this: in `core`, with
-      `OLD_DOC` naming a .doc file, `cargo test -- --ignored`.
+      your own is open in Word, which should not notice. To try a folder at once: in `core`,
+      `cargo run --example old_docs -- FOLDER FOLDER-FOR-COPIES`.
 - [ ] The other two tests in docs/testing-with-real-files.md: Word's own checker, and the campus checkers (Ally,
       Panorama). PowerPoint files and web pages from real courses.
 - [ ] The signed installer, on a computer that has never had the program. GitHub installs, opens and uninstalls an unsigned
