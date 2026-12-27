@@ -29,7 +29,7 @@ const BUSY: Duration = Duration::from_secs(10);
 const NOT_STARTED: &str = "Microsoft Word could not be started to read this old .doc file. Open Word yourself to see if it asks for something, close it, and check the file again.";
 const TOO_LONG: &str = "Microsoft Word took too long to read this old .doc file. Open it in Word, save it as .docx, and check that instead.";
 const NOT_READ: &str = "Microsoft Word could not read this old .doc file. Open it in Word, save it as .docx, and check that instead.";
-const TOO_OLD: &str = "This file comes from a version of Word older than Word 97, and Word is usually set not to open files that old. Save it as .docx in another program that can open it, or ask your computer support, and check that instead.";
+const TOO_OLD: &str = "This file comes from a version of Word older than Word 2000, and Word can be set not to open files that old. Save it as .docx in another program that can open it, or ask your computer support, and check that instead.";
 const PASSWORD: &str = "This file is protected with a password. Open it in Word, save it as .docx without the password, and check that instead.";
 const NO_ROOM: &str = "A temporary copy of this old .doc file could not be made. Check that the computer has free space, and check the file again.";
 
@@ -140,8 +140,10 @@ fn one(word: &mut Option<Word>, doc: &[u8]) -> Result<Vec<u8>, String> {
 
 /// What to tell the person when Word refuses a file.
 fn why(code: HRESULT, doc: &[u8]) -> &'static str {
-    // The text of a Word 6 or 95 file begins with these two bytes, after the first 512.
-    let too_old = doc.get(512..514) == Some(&[0xdc, 0xa5]);
+    // The file's header comes after the first 512 bytes. Word 6 and 95 begin it with dc a5. Later ones begin it with
+    // ec a5, and the length of its list of parts, at 152, tells them apart: 6c in Word 2000, and more after that.
+    let number = |at: usize| doc.get(512 + at..514 + at).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let too_old = number(0) == Some(0xa5dc) || number(0) == Some(0xa5ec) && number(152).is_some_and(|n| n < 0x6c);
     match code {
         WRONG_PASSWORD => PASSWORD,
         _ if too_old => TOO_OLD,
@@ -392,12 +394,18 @@ mod tests {
 
     #[test]
     fn a_refused_file_gets_a_reason() {
-        let file = |mark: [u8; 2]| [vec![0; 512], mark.to_vec()].concat();
+        let file = |mark: [u8; 2], parts: u8| {
+            let mut f = vec![0; 1024];
+            f[512..514].copy_from_slice(&mark);
+            f[512 + 152] = parts;
+            f
+        };
         let refused = HRESULT(0x800A_18A0_u32 as i32);
-        assert_eq!(why(refused, &file([0xdc, 0xa5])), TOO_OLD);
-        assert_eq!(why(refused, &file([0xec, 0xa5])), NOT_READ);
+        assert_eq!(why(refused, &file([0xdc, 0xa5], 0)), TOO_OLD);
+        assert_eq!(why(refused, &file([0xec, 0xa5], 0x5d)), TOO_OLD);
+        assert_eq!(why(refused, &file([0xec, 0xa5], 0x6c)), NOT_READ);
         assert_eq!(why(refused, b"short"), NOT_READ);
-        assert_eq!(why(WRONG_PASSWORD, &file([0xec, 0xa5])), PASSWORD);
+        assert_eq!(why(WRONG_PASSWORD, &file([0xec, 0xa5], 0x5d)), PASSWORD);
     }
 
     #[test]
