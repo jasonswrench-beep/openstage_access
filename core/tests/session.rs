@@ -302,6 +302,7 @@ fn every_suggestion_is_accepted_at_once_but_no_words_are_made_up() {
     let got = ask(&s, "accept_all", json!({ "id": 1 }));
     assert_eq!(got["accepted"].as_u64().unwrap() + 1, before["suggested"].as_u64().unwrap(), "{before:#}");
     assert_eq!(got["file"]["suggested"], 0);
+    assert_eq!(got["file"]["pictures"], 1, "and is counted, so that saving can ask for them");
     let after = ask(&s, "issues", json!({ "id": 1 }));
     let state = |rule: &str| after["issues"].as_array().unwrap().iter().filter(|i| i["rule"] == rule).map(|i| i["decision"]["is"].as_str().unwrap().to_string()).collect::<Vec<_>>();
     assert_eq!(state("alt-missing"), ["open"], "a picture waits for a person's words");

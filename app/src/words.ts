@@ -73,6 +73,19 @@ export function languageName(tag: string): string {
 /** The languages offered by name; any other can be typed. */
 export const LANGUAGES = ["en-US", "en-GB", "en-CA", "ar-SA", "zh-CN", "zh-TW", "fr-FR", "fr-CA", "de-DE", "he-IL", "hi-IN", "it-IT", "ja-JP", "ko-KR", "pl-PL", "pt-BR", "pt-PT", "ru-RU", "es-ES", "es-MX", "es-US"];
 
+/** Whether an issue still waits for a description or a caption that only the person can write. */
+export const needsWords = (i: Issue): boolean => i.decision.is === "open" && (i.offer?.ask === "description" || (i.rule === "table-caption" && i.offer?.suggestion === undefined));
+
+/** What still waits for words that only the person can write, such as "2 pictures still need a description". Empty when nothing does. */
+export function unwritten(files: Pick<FileView, "pictures" | "tables">[]): string {
+  const [pictures, tables] = [files.reduce((s, f) => s + f.pictures, 0), files.reduce((s, f) => s + f.tables, 0)];
+  const need = (count: number) => (count === 1 ? "needs" : "need");
+  const parts = [];
+  if (pictures > 0) parts.push(`${n(pictures, "picture")} still ${need(pictures)} a description`);
+  if (tables > 0) parts.push(`${n(tables, "table")} still ${need(tables)} a caption`);
+  return parts.join(", and ");
+}
+
 /** What a repair is called on its button. */
 export function repairWords(o: Offer): string {
   if (o.ask === "description") return "Save this description";

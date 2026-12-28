@@ -6,7 +6,7 @@ import { issueDetail, manualDetail } from "./detail.ts";
 import { box, button, confirm, h } from "./dom.ts";
 import { icon } from "./icons.ts";
 import { Listbox } from "./listbox.ts";
-import { addedWords, counts, fileState, issueState, KIND, n, nextOpen, now, SEVERITY, suggested } from "./words.ts";
+import { addedWords, counts, fileState, issueState, KIND, n, nextOpen, now, needsWords, SEVERITY, suggested, unwritten } from "./words.ts";
 
 declare const __VERSION__: string;
 
@@ -100,6 +100,8 @@ function drawFiles(): void {
         f.folder ? h("span", { class: "option-small" }, f.folder) : null,
         h("span", { class: `option-state option-state--${state}` }, mark, fileState(f)),
         f.copy ? h("span", { class: "option-state option-state--ok" }, icon("save"), f.upToDate ? "Repaired copy saved" : "Copy saved; new answers since") : null,
+        // A copy with undescribed pictures is not finished, and must not look so.
+        f.copy && unwritten([f]) ? h("span", { class: "option-state option-state--warning" }, icon("warning"), unwritten([f])) : null,
       ].filter((x) => x !== null),
     };
   };
@@ -469,9 +471,25 @@ async function goOn(): Promise<void> {
 
 // ---- saving ----
 
+/** What each file still waited for when the person chose to save it anyway, so that the same is not asked twice. */
+const savedWithout = new Map<number, string>();
+
 async function saveCopy(): Promise<void> {
   const f = file();
   if (!f || busy() || f.chosen === 0 || f.upToDate) return;
+  // A copy with undescribed pictures looks finished and is not. Access never makes the words up, so it asks for them.
+  const waits = unwritten([f]);
+  if (waits && savedWithout.get(f.id) !== waits) {
+    const why = `${waits}. A repaired copy without them still has barriers, and campus checkers are likely to flag it. Only you can write them. A picture that is only for looks can be marked as decorative.`;
+    if (!(await confirm("Save without your words?", why, "Save anyway", "Write them now"))) {
+      const first = shown === f.id ? inOrder().find(needsWords) : undefined;
+      if (!first) return;
+      await openIssue(`i${first.index}`);
+      byId("detail-title").focus();
+      return say(`Not saved yet. This one needs your words: ${first.title}.`);
+    }
+    savedWithout.set(f.id, waits);
+  }
   let saved: FileView | null = null;
   try {
     saved = await api.save(f.id);
@@ -488,7 +506,7 @@ async function saveCopy(): Promise<void> {
   drawDetail();
   issueTitle.focus();
   const c = saved.copy!;
-  say(`Saved ${c.name} with ${n(c.done, "repair")}.${c.skipped.length ? ` ${n(c.skipped.length, "repair")} could not be made.` : ""} The original was not changed.`);
+  say(`Saved ${c.name} with ${n(c.done, "repair")}.${c.skipped.length ? ` ${n(c.skipped.length, "repair")} could not be made.` : ""}${waits ? ` ${waits}.` : ""} The original was not changed.`);
 }
 
 /** Saves a copy of each file that has repairs chosen. Gives how many were saved, and what went wrong. */
@@ -509,8 +527,10 @@ async function saveCopies(ids: number[]): Promise<{ saved: number; problems: str
 
 async function saveAll(ids: number[]): Promise<void> {
   if (busy()) return;
-  const open = files.filter((f) => ids.includes(f.id)).reduce((sum, f) => sum + f.open, 0);
-  const detailWords = `Each copy goes beside its original and holds the repairs that need no asking and the ones you accepted.${open > 0 ? ` ${n(open, "issue")} without an answer will be left as ${open === 1 ? "it is" : "they are"}.` : ""}`;
+  const mine = files.filter((f) => ids.includes(f.id));
+  const open = mine.reduce((sum, f) => sum + f.open, 0);
+  const waits = unwritten(mine);
+  const detailWords = `Each copy goes beside its original and holds the repairs that need no asking and the ones you accepted.${open > 0 ? ` ${n(open, "issue")} without an answer will be left as ${open === 1 ? "it is" : "they are"}.` : ""}${waits ? ` ${waits}, and only you can write them.` : ""}`;
   if (!(await confirm(`Save ${ids.length} repaired copies?`, detailWords, "Save the copies", "Not now"))) return;
   const { saved, problems } = await saveCopies(ids);
   say(`${n(saved, "repaired copy", "repaired copies")} saved.`);
@@ -591,6 +611,8 @@ async function scanFolder(): Promise<void> {
   if (all && answer.repairs !== "none") {
     const made = await saveCopies(mine().filter((f) => (answer.repairs === "all" ? f.chosen : f.automatic) > 0).map((f) => f.id));
     parts.push(`${n(made.saved, "repaired copy", "repaired copies")} saved.`);
+    const waits = unwritten(mine());
+    if (waits) parts.push(`${waits}. Only you can write them.`);
     problems = [...problems, ...made.problems];
     all = made.all;
   }

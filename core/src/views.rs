@@ -210,6 +210,9 @@ pub struct FileView {
     pub open: usize,
     /// How many of those have a suggestion that can be accepted as it is.
     pub suggested: usize,
+    /// How many pictures and tables wait for a description or a caption that only the person can write.
+    pub pictures: usize,
+    pub tables: usize,
     pub by_hand: usize,
     /// How many of the chosen need no asking.
     pub automatic: usize,
@@ -242,6 +245,8 @@ pub fn file(e: &Entry) -> FileView {
         chosen: 0,
         open: 0,
         suggested: 0,
+        pictures: 0,
+        tables: 0,
         by_hand: 0,
         automatic: 0,
         up_to_date: false,
@@ -273,6 +278,8 @@ pub fn file(e: &Entry) -> FileView {
                     Decision::Open => {
                         v.open += 1;
                         v.suggested += usize::from(e.suggested(o));
+                        v.pictures += usize::from(o.ask == Ask::Description);
+                        v.tables += usize::from(o.rule == "table-caption" && needs_answer(o));
                     }
                     Decision::Leave => {}
                 }

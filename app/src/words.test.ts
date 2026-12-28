@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Decision, Issue, Offer } from "./api.ts";
-import { addedWords, after, colors, contrast, issueState, languageName, n, nextOpen, now, suggested } from "./words.ts";
+import { addedWords, after, colors, contrast, issueState, languageName, n, nextOpen, now, suggested, unwritten } from "./words.ts";
 
 const offer = (o: Partial<Offer>): Offer => ({ tier: "guided", ask: "nothing", action: "Do it.", ...o }) as Offer;
 const issue = (index: number, is: Decision["is"], o: Offer | null = offer({})): Issue => ({ index, offer: o, decision: { is } }) as unknown as Issue;
@@ -27,6 +27,12 @@ test("an issue says what will happen to it", () => {
   assert.equal(issueState(issue(1, "leave")), "Left as it is");
   assert.equal(issueState(issue(1, "open", offer({ tier: "by-hand" }))), "Repair in Word");
   assert.equal(issueState(issue(1, "open", null)), "");
+});
+
+test("what only the person can write is counted", () => {
+  assert.equal(unwritten([{ pictures: 0, tables: 0 }]), "");
+  assert.equal(unwritten([{ pictures: 1, tables: 0 }]), "1 picture still needs a description");
+  assert.equal(unwritten([{ pictures: 1, tables: 1 }, { pictures: 2, tables: 0 }]), "3 pictures still need a description, and 1 table still needs a caption");
 });
 
 test("what the text becomes follows the answer", () => {
