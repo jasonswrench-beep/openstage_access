@@ -100,6 +100,8 @@ function drawFiles(): void {
         f.folder ? h("span", { class: "option-small" }, f.folder) : null,
         h("span", { class: `option-state option-state--${state}` }, mark, fileState(f)),
         f.copy ? h("span", { class: "option-state option-state--ok" }, icon("save"), f.upToDate ? "Repaired copy saved" : "Copy saved; new answers since") : null,
+        // A copy with undescribed pictures is not finished, and must not look so.
+        f.copy && unwritten([f]) ? h("span", { class: "option-state option-state--warning" }, icon("warning"), unwritten([f])) : null,
       ].filter((x) => x !== null),
     };
   };

@@ -34,7 +34,11 @@
       98. The others kept their scores: outlines of several levels were only partly made lists, tables had no caption
       that Panorama saw, and pictures had no description. The first two are corrected in 0.4.4, and Access now asks for the
       descriptions before it saves.
-- [ ] The same five files in Panorama again with 0.4.4, and in Ally. Word's own checker.
+- [x] The same five files in Panorama again with 0.4.4 (December 27, 2026): 93 issues at first, now 7. Files 1 to 3 reached 100.
+      Files 4 and 5 wait for one table caption and six picture descriptions, which only the author can write. The page
+      previews showed that a page break before an outline number was lost, and that a table lost its top line with its title
+      row; both are corrected.
+- [ ] Files 4 and 5 in Panorama with the author's own caption and descriptions. The five files in Ally. Word's own checker.
 - [x] 40 PowerPoint files and 40 web pages from real courses (December 26, 2026). All were checked. Slides with no title
       and pictures with no description were counted a second way for the slides, and the numbers agreed. Drawings made of
       many shapes gave a finding for each shape; now one group is one finding. The largest, 200 slides, took 3.5 seconds.
