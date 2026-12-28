@@ -2360,7 +2360,7 @@ dependencies = [
 [[package]]
 name = "openstage-a11y"
 version = "0.5.0"
-source = "git+https://github.com/jasonswrench-beep/openstage-core?rev=ca98cd6f12767913825ff0ac735e2ed85b18a8a9#ca98cd6f12767913825ff0ac735e2ed85b18a8a9"
+source = "git+https://github.com/jasonswrench-beep/openstage-core?rev=89a4f067eeaa2991b3ddc43fa3f60cd47c59fc48#89a4f067eeaa2991b3ddc43fa3f60cd47c59fc48"
 dependencies = [
  "flate2",
  "serde",

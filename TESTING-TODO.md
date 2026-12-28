@@ -42,5 +42,11 @@
 - [x] 40 PowerPoint files and 40 web pages from real courses (December 26, 2026). All were checked. Slides with no title
       and pictures with no description were counted a second way for the slides, and the numbers agreed. Drawings made of
       many shapes gave a finding for each shape; now one group is one finding. The largest, 200 slides, took 3.5 seconds.
+- [x] 85 PowerPoint files from real courses (December 28, 2026), repaired with openstage-a11y 0.5.0 and every suggestion
+      accepted. 84 copies were made; errors and warnings went from 4,138 to 2,693, and no file got a new kind of issue.
+      2,708 slides were compared before and after in LibreOffice: the rest of the words stayed, and slides changed only
+      where a list, a title, a colour or a size was repaired. A file with thousands of shapes on each slide never finished
+      its check; it now takes 7 seconds, and Access says that it is too large to repair.
+- [ ] Repaired presentations opened in PowerPoint, and five of them in YuJa Panorama, by the author.
 - [ ] The signed installer, on a computer that has never had the program. GitHub installs, opens and uninstalls an unsigned
       one for every pull request.
