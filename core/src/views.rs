@@ -125,7 +125,7 @@ pub struct Issue {
     pub words: String,
     /// How many places have it.
     pub count: u32,
-    /// What Access can do about it, in a Word file.
+    /// What Access can do about it, in a Word or PowerPoint file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub offer: Option<Offer>,
     pub decision: Decision,
@@ -205,14 +205,16 @@ pub struct FileView {
     /// Why no repaired copy can be made of it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub no_repair: Option<String>,
-    /// How many repairs the next copy would hold, how many still wait for an answer, and how many a person does in Word.
+    /// How many repairs the next copy would hold, how many still wait for an answer, and how many a person does in Word or
+    /// PowerPoint.
     pub chosen: usize,
     pub open: usize,
     /// How many of those have a suggestion that can be accepted as it is.
     pub suggested: usize,
-    /// How many pictures and tables wait for a description or a caption that only the person can write.
+    /// How many pictures, tables and slides wait for a description, a caption or a title that only the person can write.
     pub pictures: usize,
     pub tables: usize,
+    pub slides: usize,
     pub by_hand: usize,
     /// How many of the chosen need no asking.
     pub automatic: usize,
@@ -247,6 +249,7 @@ pub fn file(e: &Entry) -> FileView {
         suggested: 0,
         pictures: 0,
         tables: 0,
+        slides: 0,
         by_hand: 0,
         automatic: 0,
         up_to_date: false,
@@ -280,6 +283,7 @@ pub fn file(e: &Entry) -> FileView {
                         v.suggested += usize::from(e.suggested(o));
                         v.pictures += usize::from(o.ask == Ask::Description);
                         v.tables += usize::from(o.rule == "table-caption" && needs_answer(o));
+                        v.slides += usize::from(o.rule == "slide-title" && needs_answer(o));
                     }
                     Decision::Leave => {}
                 }

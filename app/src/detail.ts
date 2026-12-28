@@ -4,7 +4,7 @@
 import type { Context, Criterion, Decision, FileView, Issue, Manual } from "./api.ts";
 import { button, h } from "./dom.ts";
 import { icon } from "./icons.ts";
-import { after, colors, contrast, LANGUAGES, languageName, repairWords, SEVERITY } from "./words.ts";
+import { after, colors, contrast, KIND, LANGUAGES, languageName, repairWords, SEVERITY } from "./words.ts";
 
 export interface Actions {
   decide(decision: Decision): Promise<string | null>;
@@ -34,7 +34,7 @@ export function manualDetail(m: Manual): Node[] {
 }
 
 /** What the issue is about: the picture, the table, the tag, or the words around it. */
-export function contextPart(c: Context, issue: Issue): HTMLElement | null {
+export function contextPart(c: Context, issue: Issue, kind: FileView["kind"]): HTMLElement | null {
   const inside: Node[] = [];
   if (c.picture) {
     const p = c.picture;
@@ -60,7 +60,7 @@ export function contextPart(c: Context, issue: Issue): HTMLElement | null {
     const line = (l: (typeof lines)[number]) => {
       const words = l.text || (l.here ? (c.picture ? "(the picture is here)" : "(an empty line)") : "");
       if (!words) return null;
-      return h("li", { class: l.here ? "line line--here" : "line" }, l.here ? h("span", { class: "here" }, "Here") : null, l.heading ? h("span", { class: "level" }, issue.offer || l.heading > 1 ? `Heading ${l.heading}` : "Title") : null, h("span", { class: "line-words" }, words));
+      return h("li", { class: l.here ? "line line--here" : "line" }, l.here ? h("span", { class: "here" }, "Here") : null, l.heading ? h("span", { class: "level" }, kind !== "pptx" && (issue.offer || l.heading > 1) ? `Heading ${l.heading}` : "Title") : null, h("span", { class: "line-words" }, words));
     };
     inside.push(h("ul", { class: "lines", role: "list" }, ...lines.map(line)));
   }
@@ -69,8 +69,9 @@ export function contextPart(c: Context, issue: Issue): HTMLElement | null {
 }
 
 /** The field for an answer, and how to read it. */
-function field(issue: Issue, start: string, changed: () => void): { nodes: Node[]; read: () => string } {
+function field(issue: Issue, kind: FileView["kind"], start: string, changed: () => void): { nodes: Node[]; read: () => string } {
   const o = issue.offer!;
+  const whole = kind === "pptx" ? "presentation" : "document";
   const label = (words: string, control: HTMLElement, hint?: string) => {
     control.id = "answer";
     if (hint) control.setAttribute("aria-describedby", "answer-hint");
@@ -94,7 +95,7 @@ function field(issue: Issue, start: string, changed: () => void): { nodes: Node[
     const more = h("div", { class: "field", hidden: true }, h("label", { for: "answer-other" }, "Its language tag, such as nl-NL"), other);
     s.addEventListener("input", () => (more.hidden = s.value !== "other"));
     other.addEventListener("input", changed);
-    return { nodes: [...label("Language of the document", s), more], read: () => (s.value === "other" ? other.value : s.value) };
+    return { nodes: [...label(`Language of the ${whole}`, s), more], read: () => (s.value === "other" ? other.value : s.value) };
   }
   if (o.ask === "color") {
     const t = h("input", { type: "text", class: "text", size: "10", autocomplete: "off", spellcheck: "false" });
@@ -103,7 +104,7 @@ function field(issue: Issue, start: string, changed: () => void): { nodes: Node[
   }
   const t = h("input", { type: o.ask === "points" ? "number" : "text", class: "text", min: o.ask === "points" ? "9" : undefined, max: o.ask === "points" ? "96" : undefined, step: o.ask === "points" ? "0.5" : undefined, autocomplete: "off" });
   t.value = start;
-  const words: Record<string, string> = { "page-title": "Title of the document", "table-caption": "Title of the table", "control-name": "Name of the form field" };
+  const words: Record<string, string> = { "page-title": `Title of the ${whole}`, "slide-title": "Title of the slide", "slide-title-same": "Title of the slide", "table-caption": "Title of the table", "control-name": "Name of the form field" };
   return { nodes: label(o.ask === "points" ? "Size in points" : words[issue.rule] ?? "New words for the link", t), read: () => t.value };
 }
 
@@ -120,7 +121,7 @@ function repairPart(issue: Issue, file: FileView, alike: number, act: Actions): 
   const title = h("h3", { id: "repair-title" }, "Repair");
   const part = h("section", { class: "part", "aria-labelledby": "repair-title" }, title);
   if (o.tier === "by-hand") {
-    part.append(h("p", {}, "Access can't make this repair, so it is one to do in Word."), h("p", {}, h("strong", {}, "What to do: "), issue.fix), h("div", { class: "row" }, button("Open the file in Word", () => act.open(false), { icon: "file" })));
+    part.append(h("p", {}, `Access can't make this repair, so it is one to do in ${KIND[file.kind]}.`), h("p", {}, h("strong", {}, "What to do: "), issue.fix), h("div", { class: "row" }, button(`Open the file in ${KIND[file.kind]}`, () => act.open(false), { icon: "file" })));
     part.append(h("p", { class: "muted" }, "To keep the repairs Access makes, save the repaired copy first and do this one in the copy."));
     return part;
   }
@@ -128,7 +129,7 @@ function repairPart(issue: Issue, file: FileView, alike: number, act: Actions): 
   const start = (d.is === "repair" ? d.answer : undefined) ?? o.suggestion ?? "";
   const problem = h("p", { class: "problem", role: "alert" });
   const afterBox = h("dd", {});
-  const f = o.ask === "nothing" ? null : field(issue, start, () => show());
+  const f = o.ask === "nothing" ? null : field(issue, file.kind, start, () => show());
   const decorative = o.ask === "description" ? h("input", { type: "checkbox", id: "decorative" }) : null;
   const pair = o.ask === "color" ? colors(o.before) : null;
   const show = () => {
@@ -138,7 +139,7 @@ function repairPart(issue: Issue, file: FileView, alike: number, act: Actions): 
     else afterBox.replaceChildren(after(o, answer) || (f ? "Type your words below." : o.action));
   };
   part.append(h("p", {}, o.action));
-  const beforeWords = pair ? sample(pair.text, pair) : o.before || (o.ask === "description" ? "No description" : o.ask === "text" && issue.rule === "page-title" ? "No title" : o.ask === "language" ? "No language set" : "");
+  const beforeWords = pair ? sample(pair.text, pair) : o.before || (o.ask === "description" ? "No description" : o.ask === "text" && (issue.rule === "page-title" || issue.rule === "slide-title") ? "No title" : o.ask === "language" ? "No language set" : "");
   // A repair with nothing to compare, such as taking out empty lines, is already said above.
   const says = beforeWords !== "" || o.ask !== "nothing" || (o.after !== undefined && o.after !== o.action);
   const same = h("dl", { class: "change" });
@@ -205,7 +206,7 @@ export function issueDetail(issue: Issue, file: FileView, context: Context | nul
     h("p", { class: "lead" }, issue.message),
     h("p", { class: "muted" }, `${issue.where}${more}`),
   ];
-  const seen = context ? contextPart(context, issue) : null;
+  const seen = context ? contextPart(context, issue, file.kind) : null;
   if (seen) out.push(seen);
   if (issue.offer) out.push(repairPart(issue, file, alike, act));
   else {

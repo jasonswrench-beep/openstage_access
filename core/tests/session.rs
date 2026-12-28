@@ -103,11 +103,11 @@ fn files_that_cannot_be_repaired_or_read_say_why() {
     let s = Shared::default();
     s.add(&[put(t.path(), "deck.pptx", &pptx()), put(t.path(), "page.html", &page()), put(t.path(), "broken.docx", b"not a zip")]);
     let deck = ask(&s, "check", json!({ "id": 1 }));
-    assert!(deck["noRepair"].as_str().unwrap().contains("presentations") && deck["counts"]["errors"].as_u64().unwrap() > 0);
+    assert!(deck["noRepair"].is_null() && deck["counts"]["errors"].as_u64().unwrap() > 0);
     let web = ask(&s, "check", json!({ "id": 2 }));
     assert!(web["noRepair"].as_str().unwrap().contains("web pages"));
     assert_eq!(ask(&s, "check", json!({ "id": 3 }))["state"], "failed");
-    assert!(call(&s, "save", json!({ "id": 1 })).is_err() && call(&s, "issues", json!({ "id": 3 })).is_err() && call(&s, "check", json!({ "id": 99 })).is_err());
+    assert!(call(&s, "save", json!({ "id": 2 })).is_err() && call(&s, "issues", json!({ "id": 3 })).is_err() && call(&s, "check", json!({ "id": 99 })).is_err());
     let slide = ask(&s, "issues", json!({ "id": 1 }));
     assert!(slide["issues"].as_array().unwrap().iter().any(|i| i["where"] == "Slide 1"));
 }
@@ -287,6 +287,30 @@ fn an_old_doc_without_word_says_so() {
     let f = ask(&s, "check", json!({ "id": 1 }));
     assert_eq!(f["state"], "failed");
     assert!(f["problem"].as_str().unwrap().contains("needs Microsoft Word"), "{f:#}");
+}
+
+#[test]
+fn a_presentation_is_repaired_as_a_word_file_is() {
+    let t = tempfile::tempdir().unwrap();
+    let s = Shared::default();
+    let original = pptx();
+    s.add(&[put(t.path(), "tides.pptx", &original)]);
+    let before = ask(&s, "check", json!({ "id": 1 }));
+    assert_eq!((&before["pictures"], &before["slides"]), (&json!(1), &json!(1)), "both wait for a person's words: {before:#}");
+    let issues = ask(&s, "issues", json!({ "id": 1 }));
+    let answer = |rule: &str, words: &str| ask(&s, "decide", json!({ "id": 1, "index": find(&issues, rule), "decision": { "is": "repair", "answer": words } }));
+    answer("alt-missing", "The moon over a beach at low tide");
+    let last = answer("slide-title", "Tides");
+    assert_eq!((&last["file"]["pictures"], &last["file"]["slides"]), (&json!(0), &json!(0)));
+    ask(&s, "accept_all", json!({ "id": 1 }));
+    let saved = ask(&s, "save", json!({ "id": 1 }));
+    assert_eq!(saved["copy"]["name"], "tides - accessible.pptx");
+    assert_eq!(saved["copy"]["skipped"], json!([]));
+    assert_eq!(saved["copy"]["counts"]["errors"], 0, "{saved:#}");
+    assert_eq!(std::fs::read(t.path().join("tides.pptx")).unwrap(), original, "the original is as it was");
+    let copy = ask(&s, "open_copy", json!({ "id": 1 }));
+    let again = ask(&s, "check", json!({ "id": copy["id"] }));
+    assert_eq!(again["counts"]["errors"], 0);
 }
 
 #[test]
