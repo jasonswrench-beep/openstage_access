@@ -47,6 +47,12 @@
       2,708 slides were compared before and after in LibreOffice: the rest of the words stayed, and slides changed only
       where a list, a title, a colour or a size was repaired. A file with thousands of shapes on each slide never finished
       its check; it now takes 7 seconds, and Access says that it is too large to repair.
-- [ ] Repaired presentations opened in PowerPoint, and five of them in YuJa Panorama, by the author.
+- [x] Five of them in YuJa Panorama, before and after repair, by the author (December 29, 2026): 54 flags at first, then 33.
+      Left were titles read last, contrast over pictures, numbered lines in boxes of their own, a title and a picture
+      description that only the author can write. All but the last two are corrected in the engine since.
+- [x] The 85 files again with those corrections (December 29, 2026): 4,888 errors and warnings, with the new checks, to 3,130.
+      452 slides whose reading order changed look the same in LibreOffice. The largest file could not be compared.
+      Accepting every suggestion can give two slides one title, since the words come from the slide; the offer says so.
+- [ ] The same five files in Panorama again, and opened in PowerPoint.
 - [ ] The signed installer, on a computer that has never had the program. GitHub installs, opens and uninstalls an unsigned
       one for every pull request.

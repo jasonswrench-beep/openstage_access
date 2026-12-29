@@ -22,7 +22,7 @@ originals are never changed: a repaired copy is saved beside the original under 
   - *By itself*: repairs with one right answer, such as the document's title and language.
   - *With your OK*: you see the text now and after the repair, and accept it, change it or leave it. Issues of one
     kind, or every suggestion in a file, can be accepted together once you have seen them.
-  - *In your words*: descriptions of pictures, and titles for slides that have none, which a program can't write for you.
+  - *In your words*: descriptions of pictures, and titles for slides that have none or that share one, which a program can't write for you.
     A picture can be marked as decorative instead.
 - **Reports only** for HTML files. Repairs for those come later.
 - **Checks whole folders** without anyone watching: every file in the folder and the folders inside it, repaired

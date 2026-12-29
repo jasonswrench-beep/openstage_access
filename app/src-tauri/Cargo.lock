@@ -2360,11 +2360,13 @@ dependencies = [
 [[package]]
 name = "openstage-a11y"
 version = "0.5.0"
-source = "git+https://github.com/jasonswrench-beep/openstage-core?rev=89a4f067eeaa2991b3ddc43fa3f60cd47c59fc48#89a4f067eeaa2991b3ddc43fa3f60cd47c59fc48"
+source = "git+https://github.com/jasonswrench-beep/openstage-core?rev=b54ed56a1e140e6b2a978b7dc38f22740b9d1c6b#b54ed56a1e140e6b2a978b7dc38f22740b9d1c6b"
 dependencies = [
  "flate2",
+ "png",
  "serde",
  "serde_json",
+ "zune-jpeg",
 ]
 
 [[package]]

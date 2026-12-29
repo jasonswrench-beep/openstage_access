@@ -121,7 +121,7 @@ function repairPart(issue: Issue, file: FileView, alike: number, act: Actions): 
   const title = h("h3", { id: "repair-title" }, "Repair");
   const part = h("section", { class: "part", "aria-labelledby": "repair-title" }, title);
   if (o.tier === "by-hand") {
-    part.append(h("p", {}, `Access can't make this repair, so it is one to do in ${KIND[file.kind]}.`), h("p", {}, h("strong", {}, "What to do: "), issue.fix), h("div", { class: "row" }, button(`Open the file in ${KIND[file.kind]}`, () => act.open(false), { icon: "file" })));
+    part.append(h("p", {}, `Access can't make this repair, so it is one to do in ${KIND[file.kind]}.`), h("p", {}, h("strong", {}, "What to do: "), o.action || issue.fix), h("div", { class: "row" }, button(`Open the file in ${KIND[file.kind]}`, () => act.open(false), { icon: "file" })));
     part.append(h("p", { class: "muted" }, "To keep the repairs Access makes, save the repaired copy first and do this one in the copy."));
     return part;
   }
