@@ -42,5 +42,21 @@
 - [x] 40 PowerPoint files and 40 web pages from real courses (December 26, 2026). All were checked. Slides with no title
       and pictures with no description were counted a second way for the slides, and the numbers agreed. Drawings made of
       many shapes gave a finding for each shape; now one group is one finding. The largest, 200 slides, took 3.5 seconds.
+- [x] 85 PowerPoint files from real courses (December 28, 2026), repaired with openstage-a11y 0.5.0 and every suggestion
+      accepted. 84 copies were made; errors and warnings went from 4,138 to 2,693, and no file got a new kind of issue.
+      2,708 slides were compared before and after in LibreOffice: the rest of the words stayed, and slides changed only
+      where a list, a title, a colour or a size was repaired. A file with thousands of shapes on each slide never finished
+      its check; it now takes 7 seconds, and Access says that it is too large to repair.
+- [x] Five of them in YuJa Panorama, before and after repair, by the author (December 29, 2026): 54 flags at first, then 33.
+      Left were titles read last, contrast over pictures, numbered lines in boxes of their own, a title and a picture
+      description that only the author can write. All but the last two are corrected in the engine since.
+- [x] The 85 files again with those corrections (December 29, 2026): 4,888 errors and warnings, with the new checks, to 3,130.
+      452 slides whose reading order changed look the same in LibreOffice. The largest file could not be compared.
+      Accepting every suggestion can give two slides one title, since the words come from the slide; the offer says so.
+- [x] The five repaired files opened in PowerPoint (December 29, 2026): no repair message, and its own checker names only slides
+      that share a title. Large list numbers touched their words; that is corrected.
+- [x] The same five files in Panorama again (December 30, 2026): 100, 100, 99, 100, 100. The two flags left ask a person to
+      check the reading order of slides 47 and 85 of file 3. Both have only a title and one picture, read in that order, as
+      in the original.
 - [ ] The signed installer, on a computer that has never had the program. GitHub installs, opens and uninstalls an unsigned
       one for every pull request.

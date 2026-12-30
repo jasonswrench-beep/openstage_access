@@ -1,8 +1,8 @@
 # OpenStage Access
 
 A desktop program in the OpenStage suite that finds accessibility issues in Word, PowerPoint and HTML files, and
-repairs Word files. Windows first, then Mac. Apache 2.0. The specification is the author's "OpenStage Access
-Specification" (December 7, 2026). The first release checks all three kinds of file and repairs only Word.
+repairs Word and PowerPoint files. Windows first, then Mac. Apache 2.0. The specification is the author's "OpenStage Access
+Specification" (December 7, 2026). The first release checks all three kinds of file and repairs Word and PowerPoint.
 
 ## Layout
 

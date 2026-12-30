@@ -1,7 +1,7 @@
 # OpenStage Access
 
 Finds accessibility issues in Word, PowerPoint and HTML files, explains each one in plain words, and makes repaired
-copies of Word files. It's for anyone who puts course materials online and needs them to work for every student.
+copies of Word and PowerPoint files. It's for anyone who puts course materials online and needs them to work for every student.
 
 Part of the OpenStage suite. Free and open source under the Apache License 2.0.
 
@@ -18,13 +18,13 @@ originals are never changed: a repaired copy is saved beside the original under 
   copy, hidden, and Access checks that. The `.doc` itself is never changed, and a repaired copy is saved as `.docx`.
   Older `.ppt` files have to be saved as `.pptx` first.
 - **Shows** the part of the file each issue is about: the picture, or the words around it.
-- **Repairs Word files**, in three ways:
+- **Repairs Word and PowerPoint files**, in three ways:
   - *By itself*: repairs with one right answer, such as the document's title and language.
   - *With your OK*: you see the text now and after the repair, and accept it, change it or leave it. Issues of one
     kind, or every suggestion in a file, can be accepted together once you have seen them.
-  - *In your words*: descriptions of pictures, which a program can't write for you. A picture can be marked as
-    decorative instead.
-- **Reports only** for PowerPoint and HTML files. Repairs for those come later.
+  - *In your words*: descriptions of pictures, and titles for slides that have none or that share one, which a program can't write for you.
+    A picture can be marked as decorative instead.
+- **Reports only** for HTML files. Repairs for those come later.
 - **Checks whole folders** without anyone watching: every file in the folder and the folders inside it, repaired
   copies if you ask for them (with or without every suggestion accepted), and reports with a summary table, saved in a
   folder named "Accessibility reports".

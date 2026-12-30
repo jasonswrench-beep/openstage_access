@@ -49,6 +49,11 @@ Source Sans 3 (the font of PDF reports; inside openstage-pdf)
   SIL Open Font License 1.1
   https://github.com/adobe-fonts/source-sans
 
+png and zune-jpeg (reading the pictures behind words on slides; inside openstage-a11y)
+  Copyright (c) 2015 nwin (png); Copyright (c) zune-image developers (zune-jpeg)
+  Apache License 2.0 or MIT License
+  https://github.com/image-rs/image-png, https://github.com/etemesi254/zune-image
+
 ---
 
 The licences of what is bundled into the program, in full, as they ask:

@@ -53,7 +53,7 @@ function welcome(): HTMLElement {
     "div",
     { class: "welcome" },
     h("h1", {}, "Find and fix accessibility issues"),
-    h("p", {}, "Access checks Word, PowerPoint and HTML files, explains each issue in plain words, and makes repaired copies of Word files."),
+    h("p", {}, "Access checks Word, PowerPoint and HTML files, explains each issue in plain words, and makes repaired copies of Word and PowerPoint files."),
     h("div", { class: "row" }, button("Add files\u2026", () => void addFiles(), { primary: true, icon: "file" }), button("Check a folder\u2026", () => void scanFolder(), { icon: "folder" })),
     h("p", {}, "You can also drop files or folders on this window."),
     h("p", { class: "muted" }, "Everything happens on this computer. Your files are never sent anywhere, and the originals are never changed."),
@@ -138,7 +138,7 @@ function drawIssues(): void {
   } else {
     note.push(h("p", {}, `${f.old ? "Word, older .doc" : KIND[f.kind]}. ${counts(f.counts)}, ${n(f.counts.manual, "manual check")}.`));
     if (f.noRepair) note.push(h("p", { class: "muted" }, f.noRepair));
-    if (f.kind === "docx" && !f.noRepair) {
+    if (f.kind !== "html" && !f.noRepair) {
       const waiting = f.open > 0 ? `${n(f.open, "issue")} still ${f.open === 1 ? "waits" : "wait"} for your answer.` : f.chosen + f.byHand > 0 ? "Every repair Access can make has an answer." : "";
       const save = button(f.chosen > 0 ? `Save a repaired copy (${n(f.chosen, "repair")})` : "Save a repaired copy", () => void saveCopy(), { primary: true, icon: "save", keys: "Control+S" });
       save.disabled = f.chosen === 0 || f.upToDate || work !== null;
@@ -157,7 +157,7 @@ function drawIssues(): void {
   const groups = (["error", "warning"] as const).map((severity) => {
     const mine = found?.issues.filter((i) => i.severity === severity) ?? [];
     const option = (i: Issue) => {
-      const state = issueState(i);
+      const state = issueState(i, file()!.kind);
       return {
         id: `i${i.index}`,
         text: i.title,
@@ -572,7 +572,7 @@ async function scanFolder(): Promise<void> {
   const repairs = h(
     "fieldset",
     {},
-    h("legend", {}, "Repaired copies of Word files"),
+    h("legend", {}, "Repaired copies of Word and PowerPoint files"),
     choice("radio", "repairs", "none", "Don\u2019t save copies", true),
     choice("radio", "repairs", "sure", "Save copies with the repairs that need no asking, such as the document\u2019s title", false),
     choice("radio", "repairs", "all", "Save copies with every suggestion accepted too", false),

@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 /// The largest picture sent to the window, in bytes.
 const LARGEST_PICTURE: usize = 24 * 1024 * 1024;
 
-/// What a person decided about an issue in a Word file.
+/// What a person decided about an issue in a Word or PowerPoint file.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "is", rename_all = "kebab-case")]
 pub enum Decision {
@@ -41,7 +41,7 @@ pub enum Decision {
 #[derive(Debug, Clone)]
 pub struct Checked {
     pub report: Report,
-    /// One for each finding of a Word file, in the same order; empty for other kinds.
+    /// One for each finding of a Word or PowerPoint file, in the same order; empty for a web page.
     pub offers: Vec<Offer>,
     pub no_repair: Option<String>,
     /// What the file held when it was checked.
@@ -162,15 +162,15 @@ fn why(e: Error) -> String {
 
 /// Checks a file as it is now.
 fn check(path: &Path, kind: &str, bytes: &[u8]) -> Answer<Checked> {
-    if kind == "docx" {
-        return check_word(&name_of(path), bytes);
+    if kind != "html" {
+        return check_office(&name_of(path), bytes);
     }
     let report = check_path(path, &Options::default()).map_err(why)?;
-    let what = if kind == "pptx" { "presentations" } else { "web pages" };
-    Ok(Checked { report, offers: Vec::new(), no_repair: Some(format!("Access checks {what} but does not repair them yet. Each issue says what to do.")), mark: mark_of(bytes) })
+    Ok(Checked { report, offers: Vec::new(), no_repair: Some("Access checks web pages but does not repair them yet. Each issue says what to do.".into()), mark: mark_of(bytes) })
 }
 
-fn check_word(name: &str, bytes: &[u8]) -> Answer<Checked> {
+/// Checks a Word or PowerPoint file, and finds what can be repaired in it.
+fn check_office(name: &str, bytes: &[u8]) -> Answer<Checked> {
     let mark = mark_of(bytes);
     match offers(name, bytes, &Options::default()) {
         Ok(o) => Ok(Checked { report: o.report, offers: o.offers, no_repair: None, mark }),
@@ -294,7 +294,7 @@ impl Shared {
             _ if self.convert.is_some() && files::from_internet(&e.path) => return Err(DOWNLOADED.into()),
             _ => Arc::new(self.as_docx(&bytes)?),
         };
-        let checked = Checked { mark, ..check_word(&e.engine_name(), &docx)? };
+        let checked = Checked { mark, ..check_office(&e.engine_name(), &docx)? };
         Ok((checked, Some((mark, docx))))
     }
 
@@ -333,7 +333,7 @@ impl Shared {
         let decision = match decision {
             Decision::Repair { answer, decorative } => {
                 if offer.tier == Tier::ByHand {
-                    return Err("This issue is repaired in Word itself.".into());
+                    return Err(format!("This issue is repaired in {} itself.", if e.kind == "pptx" { "PowerPoint" } else { "Word" }));
                 }
                 let answer = answer.map(|a| a.trim().to_string()).filter(|a| !a.is_empty());
                 if answer.is_none() && !decorative && views::needs_answer(&offer) {
@@ -430,7 +430,7 @@ impl Shared {
         if files::from_internet(&e.path) {
             files::mark_from_internet(&path);
         }
-        let checked = check_word(&name_of(&path), &made.bytes)?;
+        let checked = check_office(&name_of(&path), &made.bytes)?;
         self.with(id, |e| {
             e.copy = Some(Copy { path, done: made.done, skipped: made.skipped, choices, checked });
             Ok(views::file(e))

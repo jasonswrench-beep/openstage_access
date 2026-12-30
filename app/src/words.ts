@@ -29,11 +29,11 @@ export function fileState(f: FileView): string {
 }
 
 /** What stands beside an issue in the list: what will happen to it. */
-export function issueState(i: Issue): string {
+export function issueState(i: Issue, kind: FileView["kind"]): string {
   if (!i.offer) return "";
   if (i.decision.is === "repair") return i.decision.decorative ? "Will be marked as decorative" : "Will be repaired";
   if (i.decision.is === "leave") return "Left as it is";
-  if (i.offer.tier === "by-hand") return "Repair in Word";
+  if (i.offer.tier === "by-hand") return `Repair in ${KIND[kind]}`;
   return i.offer.suggestion === undefined && i.offer.ask !== "nothing" ? "Needs your words" : "Needs your OK";
 }
 
@@ -73,17 +73,18 @@ export function languageName(tag: string): string {
 /** The languages offered by name; any other can be typed. */
 export const LANGUAGES = ["en-US", "en-GB", "en-CA", "ar-SA", "zh-CN", "zh-TW", "fr-FR", "fr-CA", "de-DE", "he-IL", "hi-IN", "it-IT", "ja-JP", "ko-KR", "pl-PL", "pt-BR", "pt-PT", "ru-RU", "es-ES", "es-MX", "es-US"];
 
-/** Whether an issue still waits for a description or a caption that only the person can write. */
-export const needsWords = (i: Issue): boolean => i.decision.is === "open" && (i.offer?.ask === "description" || (i.rule === "table-caption" && i.offer?.suggestion === undefined));
+/** Whether an issue still waits for a description, a caption or a title that only the person can write. */
+export const needsWords = (i: Issue): boolean => i.decision.is === "open" && (i.offer?.ask === "description" || ((i.rule === "table-caption" || i.rule === "slide-title") && i.offer !== undefined && i.offer.suggestion === undefined));
 
 /** What still waits for words that only the person can write, such as "2 pictures still need a description". Empty when nothing does. */
-export function unwritten(files: Pick<FileView, "pictures" | "tables">[]): string {
-  const [pictures, tables] = [files.reduce((s, f) => s + f.pictures, 0), files.reduce((s, f) => s + f.tables, 0)];
+export function unwritten(files: Pick<FileView, "pictures" | "tables" | "slides">[]): string {
+  const [pictures, tables, slides] = (["pictures", "tables", "slides"] as const).map((what) => files.reduce((s, f) => s + f[what], 0)) as [number, number, number];
   const need = (count: number) => (count === 1 ? "needs" : "need");
   const parts = [];
   if (pictures > 0) parts.push(`${n(pictures, "picture")} still ${need(pictures)} a description`);
   if (tables > 0) parts.push(`${n(tables, "table")} still ${need(tables)} a caption`);
-  return parts.join(", and ");
+  if (slides > 0) parts.push(`${n(slides, "slide")} still ${need(slides)} a title`);
+  return parts.length > 2 ? `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}` : parts.join(", and ");
 }
 
 /** What a repair is called on its button. */

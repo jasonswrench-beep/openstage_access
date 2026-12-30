@@ -21,18 +21,21 @@ test("the next issue that waits is after this one, then round from the top", () 
 });
 
 test("an issue says what will happen to it", () => {
-  assert.equal(issueState(issue(1, "open", offer({ ask: "description" }))), "Needs your words");
-  assert.equal(issueState(issue(1, "open")), "Needs your OK");
-  assert.equal(issueState(issue(1, "repair")), "Will be repaired");
-  assert.equal(issueState(issue(1, "leave")), "Left as it is");
-  assert.equal(issueState(issue(1, "open", offer({ tier: "by-hand" }))), "Repair in Word");
-  assert.equal(issueState(issue(1, "open", null)), "");
+  assert.equal(issueState(issue(1, "open", offer({ ask: "description" })), "docx"), "Needs your words");
+  assert.equal(issueState(issue(1, "open"), "docx"), "Needs your OK");
+  assert.equal(issueState(issue(1, "repair"), "docx"), "Will be repaired");
+  assert.equal(issueState(issue(1, "leave"), "docx"), "Left as it is");
+  assert.equal(issueState(issue(1, "open", offer({ tier: "by-hand" })), "docx"), "Repair in Word");
+  assert.equal(issueState(issue(1, "open", offer({ tier: "by-hand" })), "pptx"), "Repair in PowerPoint");
+  assert.equal(issueState(issue(1, "open", null), "docx"), "");
 });
 
 test("what only the person can write is counted", () => {
-  assert.equal(unwritten([{ pictures: 0, tables: 0 }]), "");
-  assert.equal(unwritten([{ pictures: 1, tables: 0 }]), "1 picture still needs a description");
-  assert.equal(unwritten([{ pictures: 1, tables: 1 }, { pictures: 2, tables: 0 }]), "3 pictures still need a description, and 1 table still needs a caption");
+  assert.equal(unwritten([{ pictures: 0, tables: 0, slides: 0 }]), "");
+  assert.equal(unwritten([{ pictures: 1, tables: 0, slides: 0 }]), "1 picture still needs a description");
+  assert.equal(unwritten([{ pictures: 1, tables: 1, slides: 0 }, { pictures: 2, tables: 0, slides: 0 }]), "3 pictures still need a description, and 1 table still needs a caption");
+  assert.equal(unwritten([{ pictures: 1, tables: 0, slides: 2 }]), "1 picture still needs a description, and 2 slides still need a title");
+  assert.equal(unwritten([{ pictures: 1, tables: 1, slides: 1 }]), "1 picture still needs a description, 1 table still needs a caption, and 1 slide still needs a title");
 });
 
 test("what the text becomes follows the answer", () => {
