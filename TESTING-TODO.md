@@ -53,6 +53,8 @@
 - [x] The 85 files again with those corrections (December 29, 2026): 4,888 errors and warnings, with the new checks, to 3,130.
       452 slides whose reading order changed look the same in LibreOffice. The largest file could not be compared.
       Accepting every suggestion can give two slides one title, since the words come from the slide; the offer says so.
-- [ ] The same five files in Panorama again, and opened in PowerPoint.
+- [x] The five repaired files opened in PowerPoint (December 29, 2026): no repair message, and its own checker names only slides
+      that share a title. Large list numbers touched their words; that is corrected.
+- [ ] The same five files in Panorama again.
 - [ ] The signed installer, on a computer that has never had the program. GitHub installs, opens and uninstalls an unsigned
       one for every pull request.

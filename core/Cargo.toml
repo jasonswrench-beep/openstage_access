@@ -16,7 +16,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The suite's accessibility engine (A11Y-1) and its PDF writer, from openstage-core. Both Apache-2.0.
 # openstage-a11y 0.5.0, by its commit: the tag a11y-v0.5.0 is not on GitHub yet.
-openstage-a11y = { git = "https://github.com/jasonswrench-beep/openstage-core", rev = "b54ed56a1e140e6b2a978b7dc38f22740b9d1c6b" }
+openstage-a11y = { git = "https://github.com/jasonswrench-beep/openstage-core", rev = "295803aa45798c8dda24e01944319da74fb9ab9e" }
 openstage-pdf = { git = "https://github.com/jasonswrench-beep/openstage-core", tag = "pdf-v0.2.0" }
 
 [dev-dependencies]
