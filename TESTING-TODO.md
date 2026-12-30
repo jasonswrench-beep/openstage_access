@@ -55,6 +55,8 @@
       Accepting every suggestion can give two slides one title, since the words come from the slide; the offer says so.
 - [x] The five repaired files opened in PowerPoint (December 29, 2026): no repair message, and its own checker names only slides
       that share a title. Large list numbers touched their words; that is corrected.
-- [ ] The same five files in Panorama again.
+- [x] The same five files in Panorama again (December 30, 2026): 100, 100, 99, 100, 100. The two flags left ask a person to
+      check the reading order of slides 47 and 85 of file 3. Both have only a title and one picture, read in that order, as
+      in the original.
 - [ ] The signed installer, on a computer that has never had the program. GitHub installs, opens and uninstalls an unsigned
       one for every pull request.
