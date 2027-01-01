@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Decision, Issue, Offer } from "./api.ts";
-import { addedWords, after, colors, contrast, issueState, languageName, n, nextOpen, now, suggested, unwritten } from "./words.ts";
+import { addedWords, after, colors, contrast, issueState, keysFor, languageName, n, nextOpen, now, pressed, suggested, unwritten } from "./words.ts";
 
 const offer = (o: Partial<Offer>): Offer => ({ tier: "guided", ask: "nothing", action: "Do it.", ...o }) as Offer;
 const issue = (index: number, is: Decision["is"], o: Offer | null = offer({})): Issue => ({ index, offer: o, decision: { is } }) as unknown as Issue;
@@ -65,4 +65,16 @@ test("only a suggestion that waits and needs no words can be accepted with the o
   assert.ok(suggested(issue(1, "open")));
   assert.ok(suggested(issue(1, "open", offer({ ask: "level", suggestion: "2" }))));
   for (const i of [issue(1, "leave"), issue(1, "open", null), issue(1, "open", offer({ ask: "description" })), issue(1, "open", offer({ tier: "by-hand" }))]) assert.ok(!suggested(i));
+});
+
+test("shortcuts use Command on a Mac, and Control there still moves the cursor in text", () => {
+  const press = (mac: boolean, key: string, held: "ctrl" | "meta" | "", shift = false) => pressed(mac, { key, ctrlKey: held === "ctrl", metaKey: held === "meta", shiftKey: shift });
+  assert.equal(press(false, "s", "ctrl"), "Control+S");
+  assert.equal(press(true, "s", "meta"), "Control+S");
+  assert.equal(press(true, "o", "meta", true), "Control+Shift+O");
+  assert.equal(press(true, "e", "ctrl"), "E");
+  assert.equal(press(true, "r", "meta"), "F5");
+  assert.equal(press(false, "r", "ctrl"), "Control+R");
+  assert.equal(press(false, "F6", "", true), "Shift+F6");
+  assert.deepEqual([keysFor(false, "Control+E"), keysFor(true, "Control+Shift+O"), keysFor(true, "F5")], ["Control+E", "Meta+Shift+O", "Meta+R F5"]);
 });

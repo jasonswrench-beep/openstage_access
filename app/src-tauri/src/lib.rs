@@ -102,7 +102,16 @@ fn show_file(app: AppHandle, files: Files<'_>, id: u64, copy: bool) -> Result<()
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
+        if event.id() == "quit" {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.close();
+            }
+        }
+    });
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Arc::new(session()))
@@ -135,6 +144,19 @@ pub fn run() {
             #[cfg(not(windows))]
             let _ = event;
         });
+}
+
+/// Tauri's usual Mac menu, except that Quit closes the window, so it asks about answers that are not saved, as the
+/// close button does.
+#[cfg(target_os = "macos")]
+fn mac_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem};
+    let menu = Menu::default(app)?;
+    if let Some(own) = menu.items()?.first().and_then(|m| m.as_submenu()) {
+        own.remove_at(own.items()?.len() - 1)?;
+        own.append(&MenuItem::with_id(app, "quit", "Quit OpenStage Access", true, Some("Cmd+Q"))?)?;
+    }
+    Ok(menu)
 }
 
 /// On Windows, old .doc files are read through the computer's own Word.

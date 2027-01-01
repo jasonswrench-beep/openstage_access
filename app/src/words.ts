@@ -5,6 +5,17 @@ import type { Added, Counts, Decision, FileView, Issue, Made, Offer, Severity } 
 
 export const n = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;
 
+/** The keys of a shortcut as a screen reader is told them. On a Mac, Command does what Control does elsewhere, and F5 may belong to the Mac. */
+export function keysFor(mac: boolean, keys: string): string {
+  return mac ? (keys === "F5" ? "Meta+R F5" : keys.replace("Control", "Meta")) : keys;
+}
+
+/** What was pressed, in the names the window's shortcuts have. On a Mac, Control is left alone: it moves the cursor in text there. */
+export function pressed(mac: boolean, e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey">): string {
+  const key = `${(mac ? e.metaKey && !e.ctrlKey : e.ctrlKey || e.metaKey) ? "Control+" : ""}${e.shiftKey ? "Shift+" : ""}${e.key.length === 1 ? e.key.toUpperCase() : e.key}`;
+  return mac && key === "Control+R" ? "F5" : key;
+}
+
 export const SEVERITY: Record<Severity, { word: string; many: string }> = {
   error: { word: "Error", many: "Errors" },
   warning: { word: "Warning", many: "Warnings" },
