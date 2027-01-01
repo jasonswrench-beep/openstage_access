@@ -16,7 +16,7 @@ originals are never changed: a repaired copy is saved beside the original under 
   reference. What only a person can judge is listed as a manual check. What could not be checked is said too.
 - **Reads older `.doc` files** on Windows when Microsoft Word is on the computer. Word makes a `.docx` of a temporary
   copy, hidden, and Access checks that. The `.doc` itself is never changed, and a repaired copy is saved as `.docx`.
-  Older `.ppt` files have to be saved as `.pptx` first.
+  On a Mac, save a `.doc` as `.docx` first. Older `.ppt` files have to be saved as `.pptx` first.
 - **Shows** the part of the file each issue is about: the picture, or the words around it.
 - **Repairs Word and PowerPoint files**, in three ways:
   - *By itself*: repairs with one right answer, such as the document's title and language.
@@ -45,7 +45,12 @@ The numbers are Access's own counts. Other checkers count in other ways, so thei
 | Ctrl+E | Save a report |
 | F5 | Check the file again |
 
+On a Mac, press Command where the table says Ctrl. Command+R also checks the file again. Some Mac keyboards need the Fn key
+held down for F5 and F6.
+
 ## Opening it from this folder
+
+The Mac app is built by GitHub, for Apple silicon and macOS 13 or later; [docs/releasing.md](docs/releasing.md) says how.
 
 It has no installer yet. On Windows, with [Node.js](https://nodejs.org) (LTS) and [Rust](https://rustup.rs) installed,
 double-click `OPEN ACCESS.bat`. The first time takes a few minutes, because it builds the program.

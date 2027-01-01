@@ -60,3 +60,5 @@
       in the original.
 - [ ] The signed installer, on a computer that has never had the program. GitHub installs, opens and uninstalls an unsigned
       one for every pull request.
+- [ ] The signed Mac app on a real Mac: open the `.dmg`, go through one Word file and one presentation, drop files on the
+      window, save beside a file in Documents, and open a copy in its program. GitHub tries an unsigned one for every change.

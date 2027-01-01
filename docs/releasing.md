@@ -47,9 +47,22 @@ asks for no password.
    only when the owner says so.
 10. Update the catalog in the OpenStage Hub repository, so Hub lists it.
 
-There is no Mac version yet. When there is, GitHub builds, signs and notarizes it from the pushed tag, the way the suite's
-other apps do (`.github/workflows/mac.yml`), and adds it to the same draft. The owner adds the four Apple secrets to this
-repository first.
-
 `node tools/build-installer.mjs` without `--sign` builds the same installer, unsigned, for checking. It is not for
 giving to people.
+
+## The Mac
+
+GitHub builds the Mac app, for Apple silicon and macOS 13 or later, with `.github/workflows/mac.yml`. It never publishes.
+
+| What starts it | What it makes |
+| --- | --- |
+| A pull request, or a push to `main`, that changes the program | An unsigned build that is tried on the spot; only pictures of its window are kept |
+| Actions > Mac app > Run workflow, tag box empty | A signed and notarized test `.dmg`, on the run's page |
+| Pushing a version tag, or Run workflow with the tag typed in | The signed and notarized `.dmg` of that tag and its `.sha256`, on the tag's draft release |
+
+The owner adds four secrets once, in the repository's Settings > Secrets and variables > Actions. They are the same as in
+the suite's other apps: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID` and `APPLE_PASSWORD`. Nobody else sets,
+reads or prints them.
+
+Make a test `.dmg` and open it on a real Mac before step 4, because a pushed tag never moves. Windows and Mac are released
+together: both files come from the same tag, and the draft is published only when it holds both.

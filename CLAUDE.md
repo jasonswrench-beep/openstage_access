@@ -1,7 +1,7 @@
 # OpenStage Access
 
 A desktop program in the OpenStage suite that finds accessibility issues in Word, PowerPoint and HTML files, and
-repairs Word and PowerPoint files. Windows first, then Mac. Apache 2.0. The specification is the author's "OpenStage Access
+repairs Word and PowerPoint files. For Windows and for Macs with Apple silicon. Apache 2.0. The specification is the author's "OpenStage Access
 Specification" (December 7, 2026). The first release checks all three kinds of file and repairs Word and PowerPoint.
 
 ## Layout
@@ -18,6 +18,8 @@ Specification" (December 7, 2026). The first release checks all three kinds of f
   is in `samples/`, which is never committed.
 - `tools/build-installer.mjs` makes the program (`--program`) and the installer; `docs/releasing.md` is how a release is
   made, and `docs/testing-with-real-files.md` what is tested first.
+- `.github/workflows/mac.yml` builds the Mac app and tries it on a GitHub Mac with `app/mac/check.swift`. What is different on
+  a Mac is in `app/src-tauri/tauri.macos.conf.json`, `mac_menu` in `lib.rs`, and `keysFor` and `pressed` in `words.ts`.
 - `branding/` is the author's artwork (December 2026). `app/web/logo.svg` and `app/src-tauri/icons/` are made from it.
 
 ## Rules
@@ -57,3 +59,4 @@ Specification" (December 7, 2026). The first release checks all three kinds of f
 ## Names OpenStage Hub expects
 
 Program file `openstage-access.exe`, the NSIS quiet switch `/P`, signer "Jason Wrench".
+On a Mac: identifier `com.openstageauthor.access`, and `OpenStage-Access-<version>-mac-apple-silicon.dmg`.

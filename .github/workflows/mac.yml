@@ -226,7 +226,7 @@ jobs:
           dmg="$(ls app/src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg | head -1)"
           id="$(node -p 'require("./app/src-tauri/tauri.conf.json").identifier')"
           codesign -dv --verbose=2 "$APP" 2>&1 | grep -q 'flags=.*runtime' || { echo "::error::The app lacks the hardened runtime."; exit 1; }
-          # The app inside the image must be the signed, stapled one, and meet the requirement Prism Hub checks for every app.
+          # The app inside the image must be the signed, stapled one, and meet the requirement OpenStage Hub checks for every app.
           req="anchor apple generic and identifier \"$id\" and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$MAC_TEAM\""
           mnt="$(mktemp -d)"
           yes | hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$dmg" >/dev/null
