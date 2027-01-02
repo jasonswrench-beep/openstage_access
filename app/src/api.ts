@@ -72,7 +72,8 @@ export interface Context {
   picture?: { name?: string; kind: string; media?: string; data?: string };
   code?: string;
 }
-export interface Added { added: number[]; already: number; leftOut: { what: string; count: number }[] }
+/** `listed` are the files that were in the list already; there are `already` of them. */
+export interface Added { added: number[]; already: number; listed: number[]; leftOut: { what: string; count: number }[] }
 export type Format = "html" | "pdf" | "csv" | "json";
 export interface Made { words: string; iso: string }
 

@@ -183,6 +183,25 @@ fn a_folder_scan_writes_its_reports_in_the_folder() {
 }
 
 #[test]
+fn a_folder_scan_takes_in_the_files_already_in_the_list() {
+    let t = tempfile::tempdir().unwrap();
+    let one = put(t.path(), "unit/Syllabus.docx", &syllabus());
+    put(t.path(), "unit/deck.pptx", &pptx());
+    let s = Shared::default();
+    let alone = s.add(&[one.clone()])["added"][0].clone();
+    let got = s.add(&[t.path().to_path_buf()]);
+    assert_eq!((&got["already"], &got["listed"], got["added"].as_array().unwrap().len()), (&json!(1), &json!([alone]), 1));
+    // The reports go in the folder that was chosen, also for a file that was first added by itself.
+    ask(&s, "check", json!({ "id": alone }));
+    let wrote = ask(&s, "folder_reports", json!({ "ids": [alone], "formats": ["csv"], "made": {} }));
+    assert_eq!(wrote["names"], json!(["Accessibility report.csv"]));
+    assert!(t.path().join("Accessibility reports/Accessibility report.csv").is_file());
+    // Choosing the file by itself again does not take it out of its folder.
+    s.add(&[one]);
+    assert_eq!(s.list()[0].folder, "unit");
+}
+
+#[test]
 fn two_hundred_files_go_through_by_themselves() {
     let t = tempfile::tempdir().unwrap();
     let (a, b, c) = (syllabus(), pptx(), page());
