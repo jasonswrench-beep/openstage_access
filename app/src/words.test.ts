@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Decision, Issue, Offer } from "./api.ts";
-import { addedWords, after, colors, contrast, issueState, keysFor, languageName, n, nextOpen, now, pressed, suggested, unwritten } from "./words.ts";
+import { addedWords, after, alike, colors, contrast, issueState, keysFor, languageName, n, nextOpen, now, pressed, suggested, unwritten } from "./words.ts";
 
 const offer = (o: Partial<Offer>): Offer => ({ tier: "guided", ask: "nothing", action: "Do it.", ...o }) as Offer;
 const issue = (index: number, is: Decision["is"], o: Offer | null = offer({})): Issue => ({ index, offer: o, decision: { is } }) as unknown as Issue;
@@ -65,6 +65,14 @@ test("only a suggestion that waits and needs no words can be accepted with the o
   assert.ok(suggested(issue(1, "open")));
   assert.ok(suggested(issue(1, "open", offer({ ask: "level", suggestion: "2" }))));
   for (const i of [issue(1, "leave"), issue(1, "open", null), issue(1, "open", offer({ ask: "description" })), issue(1, "open", offer({ tier: "by-hand" }))]) assert.ok(!suggested(i));
+});
+
+test("issues are accepted together only from one that is among them", () => {
+  const own = issue(1, "open", offer({ ask: "text" }));
+  const two = [issue(2, "open", offer({ ask: "text", suggestion: "Week 1" })), issue(3, "open", offer({ ask: "text", suggestion: "Week 2" }))];
+  const all = [own, ...two].map((i) => ({ ...i, rule: "slide-title" }));
+  assert.deepEqual(alike(all, all[0]!), []);
+  assert.deepEqual(alike(all, all[1]!).map((i) => i.index), [2, 3]);
 });
 
 test("shortcuts use Command on a Mac, and Control there still moves the cursor in text", () => {

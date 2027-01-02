@@ -208,14 +208,17 @@ impl Shared {
         self.with(id, |e| Ok(e.clone()))
     }
 
-    /// Adds what a person chose, files or folders. Gives the numbers of the files added, and what was left out.
+    /// Adds what a person chose, files or folders. Gives the numbers of the files added, those of the files that were in
+    /// the list already, and what was left out.
     pub fn add(&self, chosen: &[PathBuf]) -> Value {
         let found = find(chosen);
         let mut s = self.lock();
-        let (mut ids, mut again) = (Vec::new(), 0);
+        let (mut ids, mut again) = (Vec::new(), Vec::new());
         for (path, root) in found.files {
-            if s.files.iter().any(|e| e.path == path) {
-                again += 1;
+            if let Some(e) = s.files.iter_mut().find(|e| e.path == path) {
+                again.push(e.id);
+                // It now belongs to the folder that was chosen last, where that folder's reports go.
+                e.root = root.or(e.root.take());
                 continue;
             }
             s.next += 1;
@@ -228,7 +231,7 @@ impl Shared {
             *s.left_out.entry(what.clone()).or_insert(0) += n;
         }
         let left: Vec<Value> = found.left_out.iter().map(|(what, n)| json!({ "what": what, "count": n })).collect();
-        json!({ "added": ids, "already": again, "leftOut": left })
+        json!({ "added": ids, "already": again.len(), "listed": again, "leftOut": left })
     }
 
     pub fn list(&self) -> Vec<FileView> {

@@ -6,7 +6,7 @@ import { issueDetail, manualDetail } from "./detail.ts";
 import { box, button, confirm, h, onMac } from "./dom.ts";
 import { icon } from "./icons.ts";
 import { Listbox } from "./listbox.ts";
-import { addedWords, counts, fileState, issueState, KIND, n, nextOpen, now, needsWords, pressed, SEVERITY, suggested, unwritten } from "./words.ts";
+import { addedWords, alike, counts, fileState, issueState, KIND, n, nextOpen, now, needsWords, pressed, SEVERITY, suggested, unwritten } from "./words.ts";
 
 declare const __VERSION__: string;
 
@@ -74,6 +74,15 @@ function drawShell(): void {
     report,
   );
   if (focused >= 0) (byId("shell-actions").children[focused] as HTMLElement).focus();
+}
+
+/** No file is chosen any more, so nothing of the last one stays on the page. */
+function letGo(): void {
+  shown = null;
+  found = null;
+  context = null;
+  issueId = null;
+  drawDetail();
 }
 
 function draw(): void {
@@ -199,8 +208,7 @@ function drawDetail(): void {
   const issue = chosenIssue();
   const m = issueId?.startsWith("m") ? found?.manual[Number(issueId.slice(1))] : undefined;
   if (f && issue) {
-    const alike = found!.issues.filter((i) => i.rule === issue.rule && suggested(i)).length;
-    detail.replaceChildren(...issueDetail(issue, f, context, alike, { decide, acceptLike: () => void acceptLike(), open: (copy) => void openInProgram(copy), step }));
+    detail.replaceChildren(...issueDetail(issue, f, context, alike(found!.issues, issue).length, { decide, acceptLike: () => void acceptLike(), open: (copy) => void openInProgram(copy), step }));
   } else if (m) {
     detail.replaceChildren(...manualDetail(m));
   } else if (found && found.issues.length === 0) {
@@ -313,18 +321,21 @@ async function decide(decision: Decision): Promise<string | null> {
 async function acceptLike(): Promise<void> {
   const [id, issue] = [shown, chosenIssue()];
   if (id === null || !issue) return;
-  const alike = found!.issues.filter((i) => i.rule === issue.rule && suggested(i));
+  const all = alike(found!.issues, issue);
+  if (all.length === 0) return;
   // Guided repairs are shown before they are accepted, all of them.
-  const rows = alike.map((i) => h("tr", {}, h("td", {}, i.offer!.before || i.where), h("td", {}, i.offer!.after || i.offer!.action)));
+  const rows = all.map((i) => h("tr", {}, h("td", {}, i.offer!.before || i.where), h("td", {}, i.offer!.after || i.offer!.action)));
   const table = h("div", { class: "scroll scroll--tall", tabindex: "0", role: "region", "aria-label": "The repairs" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Now"), h("th", { scope: "col" }, "After the repair"))), h("tbody", {}, ...rows)));
-  const yes = await box(`Accept these ${alike.length} repairs?`, [h("p", {}, issue.offer!.action), table], `Accept all ${alike.length}`, "Go back", () => true);
+  // Issues of one kind can have different repairs. Then only the table says what each one is.
+  const words = all.every((i) => i.offer!.action === issue.offer!.action) ? issue.offer!.action : "These repairs are not all the same. Look through them first.";
+  const yes = await box(`Accept these ${all.length} repairs?`, [h("p", {}, words), table], `Accept all ${all.length}`, "Go back", () => true);
   if (!yes) return;
   const got = await act(() => api.acceptLike(id, issue.index));
   if (!got || shown !== id) return;
-  const all = await act(() => api.issues(id));
-  if (!all || shown !== id) return;
-  found = all;
-  put(all.file);
+  const fresh = await act(() => api.issues(id));
+  if (!fresh || shown !== id) return;
+  found = fresh;
+  put(fresh.file);
   await onward(issue.index, `${n(got.accepted, "repair")} accepted.`);
 }
 
@@ -427,7 +438,7 @@ async function removeFile(): Promise<void> {
   const at = files.findIndex((x) => x.id === f.id);
   await act(() => api.remove(f.id));
   files = files.filter((x) => x.id !== f.id);
-  shown = null;
+  letGo();
   const next = files[Math.min(at, files.length - 1)];
   draw();
   if (next) {
@@ -442,9 +453,7 @@ async function clear(): Promise<void> {
   if (files.some((f) => f.unsaved) && !(await confirm("Clear the list?", "Some of your answers have not been saved in a repaired copy, and will be lost. The files themselves stay where they are.", "Clear the list", "Keep it"))) return;
   await act(api.clear);
   files = [];
-  shown = null;
-  found = null;
-  issueId = null;
+  letGo();
   draw();
   main.querySelector("button")?.focus();
   say("The list is empty.");
@@ -596,7 +605,8 @@ async function scanFolder(): Promise<void> {
   if (!added) return;
   files = (await act(api.list)) ?? files;
   draw();
-  const ids = added.added;
+  // A file that is in the list already is in the folder all the same: it gets its copy and its place in the reports too.
+  const ids = [...added.listed, ...added.added];
   if (ids.length === 0) return say(addedWords(added));
   let all = await checkAll(ids);
   const mine = () => files.filter((f) => ids.includes(f.id));
@@ -609,7 +619,7 @@ async function scanFolder(): Promise<void> {
     });
   }
   if (all && answer.repairs !== "none") {
-    const made = await saveCopies(mine().filter((f) => (answer.repairs === "all" ? f.chosen : f.automatic) > 0).map((f) => f.id));
+    const made = await saveCopies(mine().filter((f) => !f.upToDate && (answer.repairs === "all" ? f.chosen : f.automatic) > 0).map((f) => f.id));
     parts.push(`${n(made.saved, "repaired copy", "repaired copies")} saved.`);
     const waits = unwritten(mine());
     if (waits) parts.push(`${waits}. Only you can write them.`);

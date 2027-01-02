@@ -25,6 +25,10 @@ export const SEVERITY: Record<Severity, { word: string; many: string }> = {
 /** Whether an issue still waits, with a suggestion that can be accepted as it is. */
 export const suggested = (i: Issue): boolean => i.offer?.tier === "guided" && i.decision.is === "open" && (i.offer.ask === "nothing" || i.offer.suggestion !== undefined);
 
+/** The issues that are accepted together with this one: those of its kind that wait with a suggestion. None when this one
+ *  has no suggestion itself, since what it says of its repair is not what theirs do. */
+export const alike = (issues: Issue[], issue: Issue): Issue[] => (suggested(issue) ? issues.filter((i) => i.rule === issue.rule && suggested(i)) : []);
+
 export const KIND: Record<FileView["kind"], string> = { docx: "Word", pptx: "PowerPoint", html: "Web page" };
 
 export function counts(c: Counts): string {
