@@ -286,7 +286,7 @@ fn an_old_doc_without_word_says_so() {
     s.add(&[put(t.path(), "Outline.doc", b"\xd0\xcf\x11\xe0")]);
     let f = ask(&s, "check", json!({ "id": 1 }));
     assert_eq!(f["state"], "failed");
-    assert!(f["problem"].as_str().unwrap().contains("needs Microsoft Word"), "{f:#}");
+    assert!(f["problem"].as_str().unwrap().contains(if cfg!(windows) { "needs Microsoft Word" } else { "only on Windows" }), "{f:#}");
 }
 
 #[test]

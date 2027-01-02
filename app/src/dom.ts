@@ -2,6 +2,9 @@
 // Small helpers for making elements and boxes.
 
 import { icon, type IconName } from "./icons.ts";
+import { keysFor } from "./words.ts";
+
+export const onMac = navigator.platform.startsWith("Mac");
 
 export type Child = Node | string | null | undefined | false;
 
@@ -19,7 +22,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<s
 export interface ButtonLook { icon?: IconName; primary?: boolean; keys?: string; class?: string; describedBy?: string }
 
 export function button(words: string, press: () => void, look: ButtonLook = {}): HTMLButtonElement {
-  const b = h("button", { type: "button", class: look.class ?? (look.primary ? "button button--primary" : "button"), "aria-keyshortcuts": look.keys, "aria-describedby": look.describedBy }, look.icon ? icon(look.icon) : null, words);
+  const b = h("button", { type: "button", class: look.class ?? (look.primary ? "button button--primary" : "button"), "aria-keyshortcuts": look.keys && keysFor(onMac, look.keys), "aria-describedby": look.describedBy }, look.icon ? icon(look.icon) : null, words);
   b.addEventListener("click", press);
   return b;
 }

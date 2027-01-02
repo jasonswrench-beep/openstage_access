@@ -3,10 +3,10 @@
 
 import { api, onClose, onDrop, wrong, type Added, type Context, type Decision, type FileView, type Format, type Issue, type Issues } from "./api.ts";
 import { issueDetail, manualDetail } from "./detail.ts";
-import { box, button, confirm, h } from "./dom.ts";
+import { box, button, confirm, h, onMac } from "./dom.ts";
 import { icon } from "./icons.ts";
 import { Listbox } from "./listbox.ts";
-import { addedWords, counts, fileState, issueState, KIND, n, nextOpen, now, needsWords, SEVERITY, suggested, unwritten } from "./words.ts";
+import { addedWords, counts, fileState, issueState, KIND, n, nextOpen, now, needsWords, pressed, SEVERITY, suggested, unwritten } from "./words.ts";
 
 declare const __VERSION__: string;
 
@@ -646,7 +646,7 @@ async function scanFolder(): Promise<void> {
 
 document.addEventListener("keydown", (e) => {
   if (document.querySelector("dialog[open]")) return;
-  const key = `${e.ctrlKey || e.metaKey ? "Control+" : ""}${e.shiftKey ? "Shift+" : ""}${e.key.length === 1 ? e.key.toUpperCase() : e.key}`;
+  const key = pressed(onMac, e);
   const keys: Record<string, () => void> = {
     "Control+O": () => void addFiles(),
     "Control+Shift+O": () => void scanFolder(),

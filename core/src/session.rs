@@ -134,7 +134,11 @@ pub struct Shared {
 
 type Answer<T> = Result<T, String>;
 
+#[cfg(windows)]
 pub const NO_WORD: &str = "Access needs Microsoft Word on this computer to read an old .doc file. Save the file as .docx in another program, and check that instead.";
+/// Only on Windows can Access ask Word for this.
+#[cfg(not(windows))]
+pub const NO_WORD: &str = "Access can read old .doc files only on Windows. Open this one in Word, save it as .docx, and check that instead.";
 /// Word would open it hidden, without its Protected View.
 const DOWNLOADED: &str = "Windows notes that this old .doc file came from the internet or by email, so Access does not have Word open it by itself. If you trust it, open it in Word, choose Enable Editing, save it as .docx, and check that instead. Or right-click the file, choose Properties, tick Unblock, and check it again.";
 /// How much of what Word made is kept at once, in bytes. The rest is made again when it is needed.

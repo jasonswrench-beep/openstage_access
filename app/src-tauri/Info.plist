@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- A Mac asks before a program may use these folders, and shows these words. -->
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Access reads the files you choose, and saves repaired copies and reports beside them.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Access reads the files you choose, and saves repaired copies and reports beside them.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Access reads the files you choose, and saves repaired copies and reports beside them.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>Access reads the files you choose, and saves repaired copies and reports beside them.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>Access reads the files you choose, and saves repaired copies and reports beside them.</string>
+</dict>
+</plist>
