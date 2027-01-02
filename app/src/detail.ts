@@ -145,6 +145,7 @@ function repairPart(issue: Issue, file: FileView, alike: number, act: Actions): 
   const same = h("dl", { class: "change" });
   if (beforeWords) same.append(h("div", { class: "before" }, h("dt", {}, "Now"), h("dd", {}, beforeWords)));
   same.append(h("div", { class: "after" }, h("dt", {}, "After the repair"), afterBox));
+  if (o.places > 1) part.append(h("p", { class: "muted" }, `This changes ${o.places} places.`));
   if (says) part.append(same);
   if (decorative) {
     decorative.checked = d.is === "repair" && d.decorative === true;
@@ -192,7 +193,6 @@ function repairPart(issue: Issue, file: FileView, alike: number, act: Actions): 
     }
   });
   part.append(problem, row);
-  if (o.places > 1) part.insertBefore(h("p", { class: "muted" }, `This changes ${o.places} places.`), same);
   if (!file.upToDate && file.copy && d.is !== "open") part.append(h("p", { class: "muted" }, "The copy you saved does not have your latest answers. Save it again when you are ready."));
   return part;
 }
